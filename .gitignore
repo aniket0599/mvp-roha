@@ -29,3 +29,6 @@ yarn-error.log*
 
 # generated QR images (ephemeral tunnel URLs)
 around-qr-*.png
+
+# generated QR code packs
+/qr-codes/
