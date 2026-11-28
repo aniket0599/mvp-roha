@@ -1,13 +1,14 @@
 # Sprint 01 — Sign-in and profile with standing
 
-Status: proposed (awaiting evaluator review)
+Status: proposed (awaiting evaluator review; scope aligned with sprint 00 on 28 Nov 2026)
 
 ## What will be built
 
-- Sign-in with Google or an email sign-in link (Supabase auth), with an 18+ confirmation at first sign-in. The profile asks for a phone number for WhatsApp messages (not verified).
+- The designed sign-in screen (Google or email sign-in link) on top of sprint 00's auth plumbing, with an 18+ confirmation at first sign-in. The profile asks for a phone number for WhatsApp messages (not verified), stored in sprint 00's `member_contacts`, never in `profiles`.
 - A member profile: photo, first name, one interesting thing.
 - Standing on the profile: show-up count, streaks per community and Regular badges, calculated from `check_ins` (empty until sprint 06; seeded data proves the display).
-- Supabase tables and row-level security for `users`/`profiles`, `check_ins` (read side only), `analytics_events`.
+- No new tables: sprint 00 owns every table and its row-level security, the profile trigger and the session middleware.
+- Carried over from sprint 00 Part B: hosted Mumbai project, Google sign-in on it, email from the `huco.space` sender, green GitHub CI run (B1–B4).
 
 ## Not in this sprint
 

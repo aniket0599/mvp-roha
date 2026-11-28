@@ -7,7 +7,7 @@ Source: the doc "huco — Architecture and implementation plan v0.1" (23 Nov 202
 - One Next.js 14 app (App Router, TypeScript, Tailwind) on Vercel, Mumbai region. Member app (phone, installable) and host app (laptop) share the codebase.
 - Supabase, Mumbai: Auth (Google and email sign-in link for the pilot, sent through a custom SMTP provider; WhatsApp sign-in after incorporation; no SMS OTP), Postgres with row-level security on every table, Realtime, Storage.
 - Layers: route handlers and pages → domain services (`lib/services/`: events, requests, payments, checkin, waves, standing, notifications) → repositories (`lib/repos/`, Supabase implementation plus in-memory for tests). Extends the existing `lib/store/DataStore` pattern.
-- The browser uses the user's session. The service-role key is used only by webhooks, the outbox worker and cron.
+- The browser uses the user's session. The service-role key is used only by webhooks, the outbox worker, cron, and `/api/events` for signed-out analytics events.
 - Outside services: WhatsApp Business and email (through `notification_outbox` only; no SMS, so no DLT registration). Later: Gmail for automatic payment confirmation (P1, via Google Pub/Sub push to `/api/webhooks/gmail`, Claude as fallback alert parser) and Razorpay Route (stage 2). Both sit behind a `PaymentProvider` interface so they change no screens.
 - Installable app: web manifest + service worker; the entry pass is cached for offline use.
 - Background jobs: Vercel Cron for event reminders, nudging hosts about payments waiting over 2 hours, and asking hosts after 24 hours whether to release an unconfirmed spot to the waitlist.
@@ -16,7 +16,8 @@ Source: the doc "huco — Architecture and implementation plan v0.1" (23 Nov 202
 
 | Table | Key columns | Who can read |
 |---|---|---|
-| profiles | user_id (= auth user), name, photo_path, hook, adult_confirmed_at | Self; people approved for the same event; hosts of events you requested |
+| profiles | user_id (= auth user), name, photo_path, hook, adult_confirmed_at, is_host (default false; service role only), show_shared_communities (default true) | Self; people approved for the same event; hosts of events you requested |
+| member_contacts | user_id (PK, = auth user), phone, whatsapp_opt_in, updated_at | Owner only (read, insert, update); server reads with the service role to send. Hosts never see it |
 | communities | id, slug, name, about, owner_id | Everyone |
 | community_members | community_id, user_id, role (host, cohost, member) | Members of that community |
 | events | id, community_id, title, starts_at, area, capacity, approval (host, auto), price_paise, one_liner, cover_path, status | Everyone once published |
@@ -30,9 +31,10 @@ Later, with automatic confirmation (P1): `payment_alerts` (host_id, amount_paise
 | connections | user_a, user_b, first_event_id; created by trigger when waves match | The two people |
 | messages, feedback | Host thank-yous; one-question answers | Member and hosts |
 | notification_outbox | user_id, channel, template, payload, status, attempts, send_after | Server only |
-| blocks, reports, analytics_events | Safety; every meaningful action | Server only |
+| blocks, reports | Safety | Server only |
+| analytics_events | Every meaningful action | Nobody reads through the app. Signed-in users may insert only rows with user_id = auth.uid(); signed-out events are written server-side |
 
-Views: `member_standing` (show-ups, streak, Regular per member per community, from check_ins) and `event_guests` (guest list for approved attendees and hosts, with shared communities unless the member opted out).
+Views: `member_standing` (show-ups, streak, Regular per member per community, from check_ins) and `event_guests` (guest list for approved attendees and hosts, with shared communities, the tags on guest cards for communities both people belong to, unless `profiles.show_shared_communities` is false).
 
 Database-enforced rules: one request per member per event; unique pending amounts per event; waves only between checked-in attendees; connections only when both waves exist; blocked people never see each other.
 
@@ -58,13 +60,17 @@ Database-enforced rules: one request per member per event; unique pending amount
 | `PersonCard` | Adapt into guest card and wave tile |
 | `BottomNav`, `AppBar`, `Icon`, `TrackOnView` | Adapt (BottomNav → floating pill) |
 | `middleware.ts` | Replace with Supabase session refresh and route guards |
-| `admin-auth`, `/admin/[venue]`, admin APIs | Replace with host roles and the host app |
+| `admin-auth`, `/admin/[venue]`, admin APIs | Replace with `profiles.is_host` and the host app |
 | `lib/seed.ts` | Adapt to pilot seed data |
 | `matching`, `prioritize`, `derive`, `present`, `facilities` | Retire to `legacy/` (personas engine later) |
 | `join/[venue]`, `space/[venue]`, `venues`, `qr-codes/`, ApproachSheet, SocialModePicker, ModeBadge, CafeBanner, FacilityBanner, VenueClock, AutoRefresh, ResetExperiment | Retire to `legacy/` |
 
 Nothing is deleted without the founder's say-so; `legacy/` is excluded from the build.
 
+## Hosts
+
+A host is anyone with `profiles.is_host` true. Only the service role can set it (the founder flips it in the Supabase dashboard for pilot hosts; no self-serve). Community ownership stays in `community_members` (role host or cohost). A signed-in non-host visiting `/host` goes to `/host/apply`; the request form there is sprint 02.
+
 ## Security and privacy
 
-RLS on every table from the first migration; evaluator tests as stranger, member and host each sprint. When Gmail arrives (P1): tokens encrypted, read-only scope, webhook signature checked. Passes signed and expiring. Phone and email never leave auth tables. Rate limits on sign-in, requests, waves. DPDP: consent at sign-up (and separately for Gmail, when it arrives); data download and deletion; 18+.
+RLS on every table from the first migration; evaluator tests as stranger, member and host each sprint. When Gmail arrives (P1): tokens encrypted, read-only scope, webhook signature checked. Passes signed and expiring. Email never leaves the auth tables; the phone number lives only in `member_contacts`, readable by its owner and the server. Rate limits on sign-in, requests, waves. DPDP: consent at sign-up (and separately for Gmail, when it arrives); data download and deletion; 18+.
