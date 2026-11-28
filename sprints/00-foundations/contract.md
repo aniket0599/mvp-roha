@@ -10,6 +10,7 @@ Read `docs/architecture.md` and `docs/design-direction.md` first.
 2. **Keys:** from Project Settings → API, copy the project URL, the anon key and the service_role key into a local `.env.local` (never committed, never pasted into chat). `.env.example` lists the names.
 3. **Google sign-in:** in Google Cloud Console, create an OAuth client (web) with Supabase's callback URL as the redirect; paste the client ID and secret into Supabase → Authentication → Providers → Google.
 4. **Email sender:** create an account with an SMTP provider (for example Resend), verify `huco.space` by adding the DNS records it gives you at Hostinger, then enter the SMTP details in Supabase → Authentication → SMTP.
+5. **Sign-in emails and redirects** (added after QA round 1): in Supabase → Authentication → Emails, paste `supabase/templates/magic_link.html` into Magic link and `supabase/templates/confirmation.html` into Confirm signup; in Authentication → URL configuration, add the app's URL followed by `/**` to the redirect allow-list. Without these, sign-in links break.
 
 Steps 3 and 4 can wait. Everything in Part A below is built and tested against a **local Supabase stack** (`npx supabase start`, Docker), including the email link (captured by the local mail catcher), so no founder step blocks Part A. Part B needs steps 1–4.
 

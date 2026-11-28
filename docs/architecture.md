@@ -16,7 +16,7 @@ Source: the doc "huco — Architecture and implementation plan v0.1" (23 Nov 202
 
 | Table | Key columns | Who can read |
 |---|---|---|
-| profiles | user_id (= auth user), name, photo_path, hook, adult_confirmed_at, is_host (default false; service role only), show_shared_communities (default true) | Self; people approved for the same event; hosts of events you requested |
+| profiles | user_id (= auth user), name, photo_path, hook, adult_confirmed_at, is_host (default false; service role only), show_shared_communities (default true) | Self; people who are in the same event; hosts of events you requested |
 | member_contacts | user_id (PK, = auth user), phone, whatsapp_opt_in, updated_at | Owner only (read, insert, update); server reads with the service role to send. Hosts never see it |
 | communities | id, slug, name, about, owner_id | Everyone |
 | community_members | community_id, user_id, role (host, cohost, member) | Members of that community |
@@ -72,5 +72,8 @@ Nothing is deleted without the founder's say-so; `legacy/` is excluded from the 
 A host is anyone with `profiles.is_host` true. Only the service role can set it (the founder flips it in the Supabase dashboard for pilot hosts; no self-serve). Community ownership stays in `community_members` (role host or cohost). A signed-in non-host visiting `/host` goes to `/host/apply`; the request form there is sprint 02.
 
 ## Security and privacy
+
+Helper and trigger functions live in a `private` schema that the API does not expose, so none can be called as an RPC; RLS policies and views use them. Sign-in emails carry a `token_hash` link (templates in `supabase/templates/`, mirrored in the hosted dashboard), so a link asked for on a laptop works on a phone.
+
 
 RLS on every table from the first migration; evaluator tests as stranger, member and host each sprint. When Gmail arrives (P1): tokens encrypted, read-only scope, webhook signature checked. Passes signed and expiring. Email never leaves the auth tables; the phone number lives only in `member_contacts`, readable by its owner and the server. Rate limits on sign-in, requests, waves. DPDP: consent at sign-up (and separately for Gmail, when it arrives); data download and deletion; 18+.

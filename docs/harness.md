@@ -43,7 +43,7 @@ Tune the evaluator by reading its `qa.md` files. Where its judgement differs fro
 
 | # | Feature | Status |
 |---|---|---|
-| 00 | Foundations: Supabase, migrations and RLS, auth, legacy move, design tokens, app shell, CI | Contract proposed |
+| 00 | Foundations: Supabase, migrations and RLS, auth, legacy move, design tokens, app shell, CI | Passed QA round 2 (28 Nov 2026); Part B waits on founder setup |
 | 01 | Sign-in and profile with standing display | Contract proposed |
 | 02 | Host web app: create events; member event list | Not started |
 | 03 | Request to join: host approval or auto-approve, waitlist, 24 h payment hold; WhatsApp notifications | Not started |

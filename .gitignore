@@ -32,3 +32,11 @@ around-qr-*.png
 
 # generated QR code packs
 /qr-codes/
+
+# supabase local
+supabase/.temp/
+supabase/.branches/
+
+# playwright
+/test-results/
+/playwright-report/

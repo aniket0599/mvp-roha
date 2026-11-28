@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  background-color: #160f2b;
+}
+
+body {
+  background-color: #160f2b;
+  color: #f6f1ff;
+  font-family: var(--font-figtree), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  /* Condensed display type: posters, titles, big numbers. */
+  .display {
+    font-family: var(--font-bricolage), system-ui, sans-serif;
+    font-stretch: 75%;
+    font-weight: 800;
+    line-height: 0.85;
+    letter-spacing: -0.01em;
+    /* Long names never push the page wider than the screen. */
+    overflow-wrap: anywhere;
+  }
+
+  /* Focus on Night surfaces: Sun ring (12.9:1 on Night). */
+  .focus-ring {
+    @apply focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-sun;
+  }
+
+  .pill-button {
+    @apply focus-ring inline-flex min-h-[48px] items-center justify-center rounded-full px-6 text-[17px] font-semibold;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
