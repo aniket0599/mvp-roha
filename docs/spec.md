@@ -37,7 +37,7 @@ Mobile web app for the pilot; the host side is laid out for a laptop too. Re-pla
 
 | Feature | For | Priority | What it does |
 |---|---|---|---|
-| Sign-in | Member, host | P0 | Google only, 18+. Email sign-in links are switched off for the pilot (the code path stays, unused). Phone number collected (unverified). No SMS OTP; WhatsApp sign-in after incorporation |
+| Sign-in | Member, host | P0 | Google only, 18+. Email sign-in links are switched off for the pilot (the code path stays, unused). No phone number in the pilot (asked for when WhatsApp arrives). No SMS OTP; WhatsApp sign-in after incorporation |
 | Profile with standing | Member | P0 | Photo, name, one interesting thing; show-up count, streak per community, Regular badge |
 | Host: create and edit an event | Host | P0 | Modelled on Luma and Partiful. Cover photo plus up to 6 photos (Supabase Storage), title, date and time, venue name and address (address visible only to members who are in), description, what to expect, who it's for, price and UPI ID, capacity, approval on or off, one custom question. Poster preview as guests will see it; share link |
 | Host dashboard | Host | P0 | Requests with amount and UPI reference, approve (= in) or decline; going list; edit event |
