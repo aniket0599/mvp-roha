@@ -41,17 +41,19 @@ Tune the evaluator by reading its `qa.md` files. Where its judgement differs fro
 
 ## Sprints for the P0 MVP
 
-Re-planned 30 Nov 2026. Hosting, joining and paying must work on production by 7 Dec; the link goes out 8 Dec; freeze 11 Dec, 6 pm.
+Source of truth: "Revised plan for the first event on 12 Dec" in `docs/architecture.md`. **Real deadline: hosting, joining and paying work on production by 7 Dec.** The link goes out 8 Dec; freeze 11 Dec, 6 pm; first event 12 Dec.
 
 | # | Feature | Dates | Status |
 |---|---|---|---|
-| 00 | Foundations: Supabase, migrations and RLS, auth, legacy move, design tokens, app shell, CI | 23–28 Nov | Passed QA round 2 (28 Nov); PR to main |
-| 01 | Sign-in with Google and profile with standing | 30 Nov–1 Dec | Passed QA round 2 (30 Nov); founder's real Google sign-in still to do; B4 (no-store on redirects) carried to 02 |
-| 02 | Host experience: create and edit an event (cover and photos, details, price and UPI ID, capacity, approval, one question), poster preview, share link, host dashboard (requests with amount and UPI reference, going list) | 2–4 Dec | Not started |
-| 03 | Join, pay (UPI link, unique amount, reference and screenshot), request, approve or decline; you're in; guest list; notification emails (local mail catcher) | 4–5 Dec | Not started |
-| 04 | Production: hosted Supabase, Google sign-in, Workspace SMTP, Vercel; the founder sets up 5–6 Dec | 6 Dec | Not started |
-| 05–07 lite | Check-in by tap, reminder email, waves, report, block, remove member, host update email | 8–10 Dec | Not started |
-| — | Freeze | 11 Dec, 6 pm | |
+| 00 | Foundations: Supabase, migrations and RLS, auth, legacy move, design tokens, app shell, CI | 23–28 Nov | Done (merged, PR #2) |
+| 01 | Sign-in with Google and profile with standing | 30 Nov–1 Dec | Done (merged, PR #3). Founder's real Google sign-in still to do |
+| 02 | Host experience: create and edit an event (cover plus up to 6 photos, title, date and time, venue name and address, description, what to expect, who it's for, price and UPI ID, capacity, approval on or off, one custom question), poster preview as guests see it, share link, host dashboard (requests with amount and UPI reference, going list, edit), event list for members. Carries B4 (no-store redirects) | 2–4 Dec | Contract in progress |
+| 03 | Join and pay: UPI link with a unique amount, 12-digit reference and optional screenshot, the host's question, request; host approves (= in) or declines; you're in page with venue, time, what to expect and guest list; emails at each step, including welcome | 4–5 Dec | Not started |
+| 04 | Go live (founder setup): hosted Supabase, Google OAuth for production, Vercel on huco.space, Workspace SMTP, CI; first deploy 6 Dec | 5–6 Dec | Not started |
+| — | Host walkthrough on production: real event, full paid join on real phones | 7 Dec | |
+| 05–07 lite | Check-in by tapping names, reminder email, mutual waves, report, block, remove member, host update email | 8–10 Dec | Not started |
+| — | Freeze (6 pm; reminder email goes out) | 11 Dec | |
+| — | First event; waves open that night | 12 Dec | |
 
 ## Cost note
 

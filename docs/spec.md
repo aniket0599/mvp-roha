@@ -33,7 +33,7 @@ Personas and matching are the long-term engine, not in this MVP. The MVP logs ve
 
 ## Features
 
-Mobile web app for the pilot; the host side is laid out for a laptop too. Re-planned 30 Nov 2026: what's P0 is what must work by the freeze on 11 Dec, 6 pm.
+Mobile web app for the pilot; the host side is laid out for a laptop too. Re-planned 30 Nov 2026: what's P0 is what one real paid event on 12 Dec needs. Hosting, joining and paying work on production by 7 Dec; the rest by 12 Dec.
 
 | Feature | For | Priority | What it does |
 |---|---|---|---|
@@ -49,9 +49,11 @@ Mobile web app for the pilot; the host side is laid out for a laptop too. Re-pla
 | After the event | Member | P0 (lite) | Mutual waves among checked-in attendees |
 | Safety | Everyone | P0 (lite) | Report, block, host removes a member |
 | Host update to everyone going | Host | P0 (lite) | One email to everyone who is in |
-| Home-screen install, QR entry pass | Member | After freeze | The app is already installable (sprint 00); the prompt and the offline pass come after 11 Dec |
-| Host thank-you with one feedback question | Host, member | After freeze | |
-| Waitlist, auto-approve when full | Member, host | After freeze | Capacity is enforced; a waitlist comes later |
+| Home-screen install, QR entry pass | Member | After 12 Dec | The app is already installable (sprint 00); the prompt and the offline pass come after 11 Dec |
+| Host thank-you with one feedback question | Host, member | After 12 Dec | |
+| Waitlist, auto-approve when full | Member, host | After 12 Dec | Capacity is enforced; a waitlist comes later |
+| Communities and host stats | Host | After 12 Dec | A host's events become a community; new vs returning |
+| Payment nudges to hosts | Host | After 12 Dec | Reminders about requests waiting |
 | WhatsApp messages | Everyone | P1 | After WhatsApp Business approval; email covers the pilot |
 | Automatic payment confirmation | Host | P1 | huco reads the host's payment alerts; after the pilot starts |
 | Payment, stage 2 | Member, host | P1 | Razorpay Route once the company is approved |
@@ -126,16 +128,16 @@ Visible on every profile from day one. Earned only from verified check-ins.
 
 ## Pilot timeline
 
-Re-planned 30 Nov 2026.
+Source of truth: "Revised plan for the first event on 12 Dec" in `docs/architecture.md` (decided 29–30 Nov). The first live event is on 12 Dec: a paid group of 10–15 people in a café, run by its host in the host app.
 
-- 30 Nov–1 Dec: sprint 01, sign-in (Google) and profile.
-- 2–4 Dec: sprint 02, host experience.
-- 4–5 Dec: sprint 03, join, pay, approve; you're in; guest list; notification emails.
-- 5–6 Dec: the founder sets up production (Supabase, Google sign-in, Workspace SMTP, Vercel); deploy on 6 Dec.
-- 7 Dec: hosting, joining and paying work on production.
-- 8 Dec: the link goes out.
-- 8–10 Dec: check-in by tap, reminder, waves, report, block, remove, host update email (lite versions of 05–07).
-- 11 Dec, 6 pm: freeze.
-- 21 Dec: first live event (the founder's Claude session).
-- 28 Dec–21 Feb: 8-week pilot season; mid-season review 24 Jan.
-- 22 Feb 2027: go-or-change decision, including native apps.
+- 30 Nov–1 Dec: sprint 01, sign-in (Google) and profile (done).
+- 2–4 Dec: sprint 02, host experience, and the event list for members.
+- 4–5 Dec: sprint 03, join and pay; you're in; guest list; emails at each step (including the welcome email).
+- 5–6 Dec: go live. The founder sets up hosted Supabase (Mumbai), Google OAuth for production, Vercel on huco.space and the Workspace SMTP app password; CI passing; first production deploy on 6 Dec.
+- 7 Dec: host walkthrough. The host creates the real event on production; the founder and two friends do a full paid join on real phones. **Hosting, joining and paying must work on production by today.**
+- 8 Dec: the link goes out; requests come in from 8 to 11 Dec.
+- 8–10 Dec: check-in by tapping names, reminder email, mutual waves, report, block, remove member, host update email (lite versions of 05–07).
+- 11 Dec: freeze at 6 pm; the reminder email goes out.
+- 12 Dec: first event; waves open that night.
+- If behind on 8 Dec: waves ship on 13 Dec and open the day after the event; check-in falls back to the founder marking names in the host page. The 8 Dec link date does not move.
+- After 12 Dec: the 8-week pilot season with 5–10 hosts; go-or-change decision at its end, including native apps.
