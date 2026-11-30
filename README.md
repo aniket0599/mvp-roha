@@ -23,7 +23,7 @@ Next.js 14 (App Router, TypeScript, Tailwind), Supabase (Postgres with row-level
 
 ## Run it locally
 
-You need Node 20+ and Docker.
+You need Node 22+ and Docker.
 
 ```bash
 npm install
