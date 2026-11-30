@@ -14,8 +14,9 @@ test("an email link works on a different device than the one that asked (B2)", a
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const phonePage = await phone.newPage();
   await phonePage.goto(await latestSignInLink(email, since));
-  await expect(phonePage).toHaveURL(/\/waves$/);
-  await expect(phonePage.getByRole("heading", { level: 1, name: "No waves yet." })).toBeVisible();
+  // A new person: first run, with the requested page kept.
+  await expect(phonePage).toHaveURL(/\/welcome\?next=%2Fwaves$/);
+  await expect(phonePage.getByRole("heading", { level: 1, name: "Are you 18 or older?" })).toBeVisible();
   await phone.close();
 });
 

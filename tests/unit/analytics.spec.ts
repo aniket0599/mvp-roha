@@ -46,9 +46,12 @@ test("the database allow-list matches ANALYTICS_EVENTS", async () => {
   const { readFileSync, readdirSync } = await import("node:fs");
   const { ANALYTICS_EVENTS } = await import("@/lib/analytics/events");
   const sql = readdirSync("supabase/migrations")
+    .sort()
     .map((f) => readFileSync(`supabase/migrations/${f}`, "utf8"))
     .join("\n");
-  const block = /name text not null check \(name in \(([^)]*)\)\)/.exec(sql)?.[1] ?? "";
+  // The last migration to set the list wins (files sort by timestamp).
+  const lists = [...sql.matchAll(/check \(name in \(([^)]*)\)\)/g)];
+  const block = lists.at(-1)?.[1] ?? "";
   const names = [...block.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
   expect(names.sort()).toEqual([...ANALYTICS_EVENTS].sort());
 });

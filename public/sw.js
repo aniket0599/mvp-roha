@@ -1,10 +1,10 @@
 // huco service worker: makes the app installable and shows an offline screen.
 // The entry pass gets cached here in sprint 05.
-const CACHE = "huco-shell-v1";
+const CACHE = "huco-shell-v2";
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([OFFLINE_URL, "/icons/icon-192.png"])));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([OFFLINE_URL, "/brand/icon-192.png"])));
   self.skipWaiting();
 });
 

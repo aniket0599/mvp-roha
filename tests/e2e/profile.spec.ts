@@ -1,0 +1,160 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { signIn, signUp, uniqueEmail } from "./helpers";
+import { E3, MAYA, avatarFiles, clientAs, eventCount, userIdByName } from "./admin";
+
+const JPEG = readFileSync("supabase/seed-assets/maya.jpg");
+const PNG = readFileSync("public/brand/icon-192.png");
+const GIF = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+
+async function noSeriousAxe(page: import("@playwright/test").Page) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  const serious = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  expect(serious, serious.map((v) => `${v.id}: ${v.help}`).join("\n")).toEqual([]);
+}
+
+test("first run: 18+, profile errors, then back to the shared event", async ({ page }) => {
+  const name = `Neha${Date.now() % 100000}`;
+  await signIn(page, uniqueEmail("first-run"), `/events/${E3}`, "/welcome");
+  await expect(page.getByRole("heading", { level: 1, name: "Are you 18 or older?" })).toBeVisible();
+  await noSeriousAxe(page);
+
+  // Every member route waits on first run.
+  await page.goto("/you");
+  await expect(page).toHaveURL(/\/welcome\?next=%2Fyou$/);
+  await page.goto(`/welcome?next=${encodeURIComponent(`/events/${E3}`)}`);
+
+  await page.getByRole("button", { name: "I'm 18 or older" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Who's coming?" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Who's coming?" })).toBeVisible();
+
+  // Required fields: inline, announced, focus on the first error, typed text kept.
+  await page.getByLabel("One interesting thing about you").fill("Swims in winter");
+  await page.getByLabel("First name").fill("   ");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Add your first name." })).toBeVisible();
+  await expect(page.getByLabel("First name")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("First name")).toBeFocused();
+  await expect(page.getByLabel("One interesting thing about you")).toHaveValue("Swims in winter");
+  await noSeriousAxe(page);
+
+  await page.getByLabel("First name").fill(name);
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page).toHaveURL(`/events/${E3}`);
+
+  // Done: /welcome no longer leads back into the flow.
+  await page.goto("/welcome");
+  await expect(page).toHaveURL("/events");
+
+  const id = await userIdByName(name);
+  expect(await eventCount(id, "adult_confirmed")).toBe(1);
+  expect(await eventCount(id, "profile_completed")).toBe(1);
+});
+
+test("declining 18+ signs out and says why", async ({ page }) => {
+  await signIn(page, uniqueEmail("decline"), "/events", "/welcome");
+  await page.getByRole("button", { name: "I'm not" }).click();
+  await expect(page).toHaveURL(/\/sign-in\?error=adult/);
+  await expect(page.getByRole("alert").filter({ hasText: "huco is for people 18 and over." })).toBeVisible();
+  await page.goto("/you");
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fyou$/);
+});
+
+test("photo: bad files are refused, a replacement leaves exactly one file", async ({ page }) => {
+  const name = `Pia${Date.now() % 100000}`;
+  await signUp(page, uniqueEmail("photo"), name, "/you");
+  const id = await userIdByName(name);
+  await page.goto("/you/edit");
+  const picker = page.locator("#photo");
+
+  await picker.setInputFiles({ name: "x.gif", mimeType: "image/gif", buffer: GIF });
+  await expect(page.getByRole("alert").filter({ hasText: "JPEG, PNG or WebP" })).toBeVisible();
+  await picker.setInputFiles({ name: "notes.jpg", mimeType: "image/jpeg", buffer: Buffer.from("%PDF-1.4 not a photo") });
+  await expect(page.getByRole("alert").filter({ hasText: "isn't a photo" })).toBeVisible();
+  await picker.setInputFiles({ name: "big.jpg", mimeType: "image/jpeg", buffer: Buffer.alloc(6 * 1024 * 1024, 1) });
+  await expect(page.getByRole("alert").filter({ hasText: "under 5 MB" })).toBeVisible();
+  expect(await avatarFiles(id)).toEqual([]);
+
+  await picker.setInputFiles({ name: "me.jpg", mimeType: "image/jpeg", buffer: JPEG });
+  await expect(page.getByRole("button", { name: "Remove photo" })).toBeVisible();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page).toHaveURL("/you");
+  await expect(page.getByRole("img", { name })).toBeVisible();
+  expect(await avatarFiles(id)).toHaveLength(1);
+
+  await page.goto("/you/edit");
+  await picker.setInputFiles({ name: "me.png", mimeType: "image/png", buffer: PNG });
+  await expect(page.getByRole("button", { name: "Remove photo" })).toBeVisible();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page).toHaveURL("/you");
+  const files = await avatarFiles(id);
+  expect(files).toHaveLength(1);
+  expect(files[0]).toMatch(/\.(webp|jpg)$/);
+  expect(await eventCount(id, "photo_uploaded")).toBe(2);
+
+  await page.goto("/you/edit");
+  await page.getByRole("button", { name: "Remove photo" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page).toHaveURL("/you");
+  expect(await avatarFiles(id)).toEqual([]);
+});
+
+test("Maya's standing: 5 show-ups, a Regular C1 stamp, a C2 stamp", async ({ page }) => {
+  await signIn(page, "maya@huco.test", "/you");
+  await expect(page.locator("main")).toContainText("5");
+  const stamps = page.getByRole("list", { name: "Stamps" }).getByRole("listitem");
+  await expect(stamps).toHaveCount(2);
+  await expect(stamps.filter({ hasText: "Sunday Supper" })).toContainText("Streak 3");
+  await expect(stamps.filter({ hasText: "Sunday Supper" })).toContainText("Regular");
+  await expect(stamps.filter({ hasText: "Board Game Night" })).toContainText("Streak 1");
+  await expect(stamps.filter({ hasText: "Board Game Night" })).not.toContainText("Regular");
+  await expect(page.locator("main")).not.toContainText("@huco.test");
+  await noSeriousAxe(page);
+});
+
+test("storage: Sam cannot delete, move or overwrite Maya's photo", async () => {
+  const sam = await clientAs("sam@huco.test");
+  const path = `${MAYA}/seed-maya.jpg`;
+  await sam.storage.from("avatars").remove([path]);
+  await sam.storage.from("avatars").move(path, `00000000-0000-0000-0000-000000000006/stolen.jpg`);
+  const { error: overwrite } = await sam.storage.from("avatars").upload(path, JPEG, { contentType: "image/jpeg", upsert: true });
+  expect(overwrite).not.toBeNull();
+  const { error: sign } = await sam.storage.from("avatars").createSignedUrl(path, 60);
+  expect(sign).not.toBeNull();
+  expect(await avatarFiles(MAYA)).toEqual(["seed-maya.jpg"]);
+
+  const ravi = await clientAs("ravi@huco.test");
+  const { data } = await ravi.storage.from("avatars").createSignedUrl(path, 3600);
+  expect(data?.signedUrl).toBeTruthy();
+});
+
+test("a photo picked but not saved is visible only to its owner (B1)", async () => {
+  const maya = await clientAs("maya@huco.test");
+  const unsaved = `${MAYA}/picked-not-saved.webp`;
+  const { error } = await maya.storage.from("avatars").upload(unsaved, JPEG, { contentType: "image/jpeg", upsert: true });
+  expect(error).toBeNull();
+  try {
+    for (const email of ["ravi@huco.test", "hana@huco.test"]) {
+      const other = await clientAs(email);
+      const { data: listed } = await other.storage.from("avatars").list(MAYA);
+      expect((listed ?? []).map((f) => f.name)).toEqual(["seed-maya.jpg"]);
+      const { error: signError } = await other.storage.from("avatars").createSignedUrl(unsaved, 60);
+      expect(signError).not.toBeNull();
+    }
+  } finally {
+    await maya.storage.from("avatars").remove([unsaved]);
+  }
+});
+
+test("Google off: an inline error, no raw error page; a cancelled Google sign-in has its own line", async ({ page }) => {
+  await page.goto("/sign-in?next=%2Fwaves");
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Google sign-in isn't available" })).toBeVisible();
+  await expect(page).toHaveURL(/\/sign-in/);
+
+  await page.goto("/auth/callback?error=access_denied&error_description=cancelled&next=%2Fwaves");
+  await expect(page).toHaveURL(/\/sign-in\?error=google&next=%2Fwaves/);
+  await expect(page.getByRole("alert").filter({ hasText: "Google sign-in didn't finish" })).toBeVisible();
+});

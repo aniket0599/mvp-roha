@@ -46,7 +46,7 @@ Re-planned 30 Nov 2026. Hosting, joining and paying must work on production by 7
 | # | Feature | Dates | Status |
 |---|---|---|---|
 | 00 | Foundations: Supabase, migrations and RLS, auth, legacy move, design tokens, app shell, CI | 23–28 Nov | Passed QA round 2 (28 Nov); PR to main |
-| 01 | Sign-in with Google and profile with standing | 30 Nov–1 Dec | Contract to revise (Google only) |
+| 01 | Sign-in with Google and profile with standing | 30 Nov–1 Dec | Passed QA round 2 (30 Nov); founder's real Google sign-in still to do; B4 (no-store on redirects) carried to 02 |
 | 02 | Host experience: create and edit an event (cover and photos, details, price and UPI ID, capacity, approval, one question), poster preview, share link, host dashboard (requests with amount and UPI reference, going list) | 2–4 Dec | Not started |
 | 03 | Join, pay (UPI link, unique amount, reference and screenshot), request, approve or decline; you're in; guest list; notification emails (local mail catcher) | 4–5 Dec | Not started |
 | 04 | Production: hosted Supabase, Google sign-in, Workspace SMTP, Vercel; the founder sets up 5–6 Dec | 6 Dec | Not started |

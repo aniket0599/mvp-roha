@@ -9,6 +9,7 @@
 --   Sam   signed-in stranger, no requests; has member_contacts
 --   Ben   C1 member; E1 in, checked in; has blocked Maya; hides shared communities
 --   Cleo  cohost of C1 but is_host false
+--   Nia   brand new (sprint 01): no profile, 18+ not confirmed
 
 -- ids: 0…01 Hana, 02 Omar, 03 Maya, 04 Ravi, 05 Tara, 06 Sam, 07 Ben, 08 Cleo
 insert into auth.users (
@@ -96,3 +97,44 @@ insert into public.check_ins (event_id, user_id, checked_in_at, method) values
 
 insert into public.blocks (blocker_id, blocked_id) values
   ('00000000-0000-0000-0000-000000000007', '00000000-0000-0000-0000-000000000003');
+
+-- ─── Sprint 01 additions ──────────────────────────────────────────────────
+--   Maya's standing: C1 3 show-ups in 8 weeks (streak 3, Regular);
+--   C2 attended, missed, attended (2 show-ups, streak 1). Her photo is uploaded by
+--   `npm run seed:storage` after `db reset` (seed.sql can't upload files).
+--   Nia: brand new, no profile, not yet confirmed 18+.
+
+insert into public.events (id, community_id, title, starts_at, area, capacity, approval, price_paise, one_liner, status) values
+  ('e0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-000000000001', 'Supper No. 3', now() - interval '17 days', 'Sector 29', 20, 'host', 0, 'Soup night.', 'published'),
+  ('e0000000-0000-0000-0000-000000000005', 'c0000000-0000-0000-0000-000000000001', 'Supper No. 2', now() - interval '31 days', 'Sector 29', 20, 'host', 0, 'Pasta from scratch.', 'published'),
+  ('e0000000-0000-0000-0000-000000000006', 'c0000000-0000-0000-0000-000000000002', 'Catan & Chai No. 1', now() - interval '30 days', 'Golf Course Road', 16, 'auto', 0, 'First game night.', 'published'),
+  ('e0000000-0000-0000-0000-000000000007', 'c0000000-0000-0000-0000-000000000002', 'Catan & Chai No. 2', now() - interval '20 days', 'Golf Course Road', 16, 'auto', 0, 'Second game night.', 'published'),
+  ('e0000000-0000-0000-0000-000000000008', 'c0000000-0000-0000-0000-000000000002', 'Catan & Chai No. 3', now() - interval '9 days', 'Golf Course Road', 16, 'auto', 0, 'Third game night.', 'published');
+
+insert into public.community_members (community_id, user_id, role) values
+  ('c0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000003', 'member');
+
+insert into public.requests (id, event_id, user_id, status, approved_by, approved_at) values
+  ('a0000000-0000-0000-0000-000000000043', 'e0000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000003', 'in', 'host', now() - interval '20 days'),
+  ('a0000000-0000-0000-0000-000000000053', 'e0000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000003', 'in', 'host', now() - interval '34 days'),
+  ('a0000000-0000-0000-0000-000000000063', 'e0000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000003', 'in', 'auto', now() - interval '33 days'),
+  ('a0000000-0000-0000-0000-000000000083', 'e0000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-000000000003', 'in', 'auto', now() - interval '12 days');
+
+insert into public.check_ins (event_id, user_id, checked_in_at, method) values
+  ('e0000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000003', now() - interval '17 days', 'host'),
+  ('e0000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000003', now() - interval '31 days', 'host'),
+  ('e0000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000003', now() - interval '30 days', 'host'),
+  ('e0000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-000000000003', now() - interval '9 days', 'host');
+
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, email_change, email_change_token_new, recovery_token
+) values (
+  '00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000009', 'authenticated', 'authenticated',
+  'nia@huco.test', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', ''
+);
+
+insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+values (gen_random_uuid(), '00000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000009',
+  '{"sub":"00000000-0000-0000-0000-000000000009","email":"nia@huco.test","email_verified":true}', 'email', now(), now(), now());

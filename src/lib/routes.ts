@@ -11,6 +11,9 @@ export function isHostRoute(path: string): boolean {
 
 export const HOST_APPLY = "/host/apply";
 
+/** First run: 18+ and the profile step. Every member and host route waits on it. */
+export const WELCOME = "/welcome";
+
 /** Only same-site relative paths are allowed as a return destination. */
 export function safeNext(next: string | null | undefined, fallback = "/events"): string {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;

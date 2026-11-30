@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { signIn, uniqueEmail } from "./helpers";
+import { signUp, uniqueEmail } from "./helpers";
 
 // Smoke test: a brand-new member signs in with an email link (local Supabase +
 // mail catcher), switches through the three tabs, and every screen passes axe.
@@ -23,13 +23,13 @@ test("signed-out visitors go to sign-in", async ({ page }) => {
 });
 
 test("a new member signs in and switches tabs", async ({ page }) => {
-  await signIn(page, uniqueEmail("smoke"));
+  await signUp(page, uniqueEmail("smoke"), "Smokey");
 
   const nav = page.getByRole("navigation", { name: "Main" });
   const screens = [
     { tab: "Events", path: "/events", heading: "Soon." },
     { tab: "Waves", path: "/waves", heading: "No waves yet." },
-    { tab: "You", path: "/you", heading: "Fresh passport." },
+    { tab: "You", path: "/you", heading: "Smokey" },
   ];
 
   for (const screen of screens) {
@@ -45,7 +45,8 @@ test("a new member signs in and switches tabs", async ({ page }) => {
   await page.goForward();
   await expect(page).toHaveURL("/you");
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "Fresh passport." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Smokey" })).toBeVisible();
+  await expect(page.getByText("Your first stamp comes at the door.")).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);

@@ -6,6 +6,11 @@ export const ANALYTICS_EVENTS = [
   "sign_in_google_started",
   "signed_in",
   "signed_out",
+  "adult_confirmed",
+  "adult_declined",
+  "profile_completed",
+  "profile_updated",
+  "photo_uploaded",
 ] as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];

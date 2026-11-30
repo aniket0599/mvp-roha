@@ -44,7 +44,8 @@ select ok(not exists (select 1 from pg_namespace where nspname = 'private' and n
   'private is not an exposed API schema');
 select set_eq(
   $$select unnest(regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g')) from pg_constraint c where c.conrelid = 'public.analytics_events'::regclass and c.contype = 'c' and pg_get_constraintdef(c.oid) like '%name%'$$,
-  array['page_viewed', 'tab_switched', 'sign_in_link_requested', 'sign_in_google_started', 'signed_in', 'signed_out'],
+  array['page_viewed', 'tab_switched', 'sign_in_link_requested', 'sign_in_google_started', 'signed_in', 'signed_out',
+    'adult_confirmed', 'adult_declined', 'profile_completed', 'profile_updated', 'photo_uploaded'],
   'analytics names are an allow-list in the database');
 
 select * from finish();
