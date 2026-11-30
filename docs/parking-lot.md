@@ -8,5 +8,13 @@ Ideas that are part of the vision but not in the MVP. Each gets one line: the id
 - Public discovery feed: once there are enough hosts in Gurgaon to fill it.
 - Brand sponsorships: once the graph is dense.
 - Native iOS and Android apps: after the web app proves demand.
-- Automatic payment confirmation from hosts' bank-alert emails (Gmail): once hosts say tapping "Paid" is a chore.
+- Automatic payment confirmation from hosts' bank-alert emails (Gmail): once hosts say checking UPI references by hand is a chore.
 - Payment gateway (Razorpay Route): after incorporation, when huco should hold money and take a cut.
+
+Moved out of the pilot build on 30 Nov 2026 (after the 11 Dec freeze):
+
+- Email sign-in links: once members ask for a way in without Google. The code path stays, switched off.
+- QR entry pass and home-screen install prompt: once door check-in by tap is too slow for a host.
+- Waitlist and auto-promotion: once an event fills up.
+- Host thank-you with one feedback question: after the first events, when hosts want to follow up.
+- WhatsApp messages: after WhatsApp Business approval; email covers the pilot.

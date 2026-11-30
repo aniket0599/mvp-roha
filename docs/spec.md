@@ -1,6 +1,6 @@
-# huco — MVP spec v0.2
+# huco — MVP spec v0.3
 
-Source: the PRD "huco — MVP PRD v0.1", updated 23 Nov 2026 with the founder. When the PRD changes, update this file.
+Source: the PRD "huco — MVP PRD v0.1", updated 23 Nov 2026 and re-planned 30 Nov 2026 with the founder. When the PRD changes, update this file.
 
 ## North star
 
@@ -33,23 +33,27 @@ Personas and matching are the long-term engine, not in this MVP. The MVP logs ve
 
 ## Features
 
-Mobile web app for the pilot. Members are asked to add huco to their home screen as soon as they're in.
+Mobile web app for the pilot; the host side is laid out for a laptop too. Re-planned 30 Nov 2026: what's P0 is what must work by the freeze on 11 Dec, 6 pm.
 
 | Feature | For | Priority | What it does |
 |---|---|---|---|
-| Sign-in | Member, host | P0 | Google or email link, 18+. Phone number collected (unverified) for WhatsApp messages. WhatsApp sign-in after incorporation; no SMS OTP |
+| Sign-in | Member, host | P0 | Google only, 18+. Email sign-in links are switched off for the pilot (the code path stays, unused). Phone number collected (unverified). No SMS OTP; WhatsApp sign-in after incorporation |
 | Profile with standing | Member | P0 | Photo, name, one interesting thing; show-up count, streak per community, Regular badge |
+| Host: create and edit an event | Host | P0 | Modelled on Luma and Partiful. Cover photo plus up to 6 photos (Supabase Storage), title, date and time, venue name and address (address visible only to members who are in), description, what to expect, who it's for, price and UPI ID, capacity, approval on or off, one custom question. Poster preview as guests will see it; share link |
+| Host dashboard | Host | P0 | Requests with amount and UPI reference, approve (= in) or decline; going list; edit event |
 | Event list | Member | P0 | Every upcoming huco event in Gurgaon; filters later |
-| Request to join | Member, host | P0 | Member requests; host approves, or sets the event to auto-approve. Waitlist when full. Order: request → approved → pay → in |
-| Payment, stage 1 | Member, host | P0 | After approval, the member pays a unique amount to the host's UPI from huco; the host checks their UPI app and taps "Paid", which lets the member in |
-| Automatic payment confirmation | Host | P1 | huco reads the host's payment alerts and taps "Paid" for them; after the pilot starts |
-| Event page once in | Member | P0 | Venue, what to expect, past photos, what people said, who's coming and profiles |
-| Home-screen install | Member | P0 | Prompt once in; Android one-tap, iPhone guide; entry pass lives there |
-| Check-in | Member, host | P0 | QR pass scanned at the door, or host marks names |
-| After the event | Member | P0 | Profiles of checked-in attendees open; mutual waves among them |
-| Host thank-you | Host, member | P0 | One-tap personal thank-you with one feedback question; host picks quotes for the event page |
-| Host web app | Host | P0 | Create events, payment setup, approvals, participants, who came, new vs returning; a host's second event makes their events a community |
-| Notifications and safety | Everyone | P0 | WhatsApp Business messages (approved, reminder, thank-you); block, report, remove member |
+| Join and pay | Member, host | P0 | Pay first, then request: see "Payment for the pilot" below |
+| You're in | Member | P0 | Venue, address, time and what to expect unlock; guest list of who's going |
+| Notification emails | Everyone | P0 | From hello@huco.space (see below) |
+| Check-in | Member, host | P0 (lite) | Host taps names at the door; QR pass later |
+| After the event | Member | P0 (lite) | Mutual waves among checked-in attendees |
+| Safety | Everyone | P0 (lite) | Report, block, host removes a member |
+| Host update to everyone going | Host | P0 (lite) | One email to everyone who is in |
+| Home-screen install, QR entry pass | Member | After freeze | The app is already installable (sprint 00); the prompt and the offline pass come after 11 Dec |
+| Host thank-you with one feedback question | Host, member | After freeze | |
+| Waitlist, auto-approve when full | Member, host | After freeze | Capacity is enforced; a waitlist comes later |
+| WhatsApp messages | Everyone | P1 | After WhatsApp Business approval; email covers the pilot |
+| Automatic payment confirmation | Host | P1 | huco reads the host's payment alerts; after the pilot starts |
 | Payment, stage 2 | Member, host | P1 | Razorpay Route once the company is approved |
 | One-to-one chat after a mutual wave | Member | P1 | Opens only when both waved |
 | Event group chat | Member | P1 | Only if hosts ask |
@@ -59,26 +63,38 @@ Mobile web app for the pilot. Members are asked to add huco to their home screen
 
 Not in the MVP: see `docs/parking-lot.md`.
 
-### Payment stage 1, in detail
+### Payment for the pilot, in detail
 
-Order (decided 23 Nov 2026): **request → approved (by host or auto) → pay → you're in.** Paying comes after approval so nobody pays for a spot they don't get, and no one needs a refund; refunds on person-to-person UPI would be manual for the host.
+Decided 30 Nov 2026 (replaces the 23 Nov order "request → approved → pay → in"). **Order: pay → request with proof → host approves (= you're in) or declines (host refunds by hand).** No payment gateway; no money or bank data touches huco.
 
-Decided 23 Nov 2026: no payment gateway for the pilot. Hosts receive the money and confirm it by hand; huco automates the confirmation later.
+- On a paid event, the member taps pay: a UPI link to the host's UPI ID with a unique amount (price plus unused paise, for example ₹800.17) and a note naming the member and event. On desktop, a QR; everywhere, "copy UPI ID and amount" as a fallback.
+- After paying, the member pastes the 12-digit UPI reference (UTR), optionally adds a screenshot, answers the host's custom question if there is one, and sends the request.
+- The host's dashboard shows each request with the exact amount and the reference. The host checks their UPI app and approves (the member is in) or declines (the host refunds by hand; huco shows the amount to refund).
+- The reference and screenshot are the member's claim, not proof: the host confirms against their own UPI app before approving. Unique amounts make that a glance.
+- Free events skip the payment step: request, then approve (or auto-approve when approval is off).
+- Risk to test before 8 Dec: some UPI apps decline links that pay a personal UPI ID with a preset amount. Test Google Pay, PhonePe and Paytm against each host's UPI ID; a business UPI ID usually avoids this.
+- Later (P1), automatic confirmation from the host's bank alerts, and Razorpay Route in stage 2.
 
-- On approval, the member gets a message: approved, pay to keep your spot.
-- Each approved request on a paid event gets a unique amount (for example ₹800.17) and a UPI link to the host's UPI ID with a note naming the member and event, a QR on desktop, and "copy UPI ID and amount" as a fallback. The unique amount lets the host tell payments apart at a glance, and lets automation match them later.
-- The host's "Waiting for payment" list shows each approved member with their exact amount. The host checks their UPI app and taps "Paid"; the member is in and gets "you're in".
-- The attendee does nothing after paying.
-- Hosts are nudged: a reminder when someone has waited 2 hours to be confirmed. After 24 hours unconfirmed, huco asks the host whether to keep the spot or release it to the waitlist; it never releases on its own, since the member may have paid.
-- Why not confirm on the attendee's phone: a web page that opens a UPI app gets no result back, and even a native app's result can be faked, so it is never proof of payment. Proof comes from the receiving side: the host now, the host's bank alerts later (P1), or a payment gateway's server webhook (stage 2).
-- Risk to test in week 1: some UPI apps decline links that pay a personal UPI ID with a preset amount. Test Google Pay, PhonePe and Paytm against each host's UPI ID; a free business UPI ID (PhonePe Business, Paytm for Business, Google Pay for Business) usually avoids this.
-- Later (P1), automatic confirmation: the host connects the inbox where their bank sends credit alerts (Gmail, read-only, alert senders only, explicit consent); huco matches the unique amount and taps "Paid" for them. Store only amount, time and match result, never the email body. Google allows up to 100 test users before app verification.
+### Notification emails
+
+Sent from hello@huco.space through Google Workspace SMTP (app password in `.env.local`, never committed). Until 6 Dec they go to the local mail catcher. Every email goes through `notification_outbox`.
+
+| Email | To | When |
+|---|---|---|
+| Welcome | Member | First sign-in |
+| Request received | Member | They send a request |
+| New request | Host | A member sends a request |
+| You're in | Member | Approved: venue, address, time, what to expect |
+| Declined | Member | Declined (paid events: the host will refund) |
+| Reminder | Member | The day before the event |
+| Waves | Member | After the event: wave at the people you met |
+| Update from the host | Everyone going | The host sends an update |
 
 ## Flows
 
-**Member:** open link or event list → sign in → pick an event → request to join (or join the waitlist) → approved → pay within 24 h if it's a paid event → WhatsApp "you're in" + home-screen prompt → event page unlocks → QR pass checked at the door (show-ups and streak go up) → after the event, wave at checked-in attendees; mutual if both wave → host thank-you with one feedback question → the host's next event appears as a community.
+**Member:** open the share link or the event list → sign in with Google → pick an event → (paid) pay the unique amount by UPI, paste the reference, optional screenshot → answer the host's question → request → email "request received" → host approves → email "you're in" with venue, address, time and what to expect; the guest list opens → reminder the day before → host taps them in at the door (show-ups and streak go up) → after the event, wave at checked-in attendees; mutual if both wave.
 
-**Host:** sign in to the host web app → create event (details, photos, capacity, entry mode) → for paid events, add UPI ID → share link → approve requests (or turn on auto-approve) → tap "Paid" when money arrives → scan passes or mark names → send thank-you → see who came, new vs returning → next event; events become a community.
+**Host:** sign in with Google (the founder turns on `is_host`) → create the event (cover and photos, details, venue and address, price and UPI ID, capacity, approval on or off, one question) → check the poster preview → share the link → see requests with amount and reference → approve or decline (refund by hand) → send an update to everyone going → tap people in at the door → see who came.
 
 ## Standing v0
 
@@ -98,19 +114,28 @@ Visible on every profile from day one. Earned only from verified check-ins.
 |---|---|
 | users, profiles | Identity, photo, one interesting thing |
 | communities | Created from a host's events; name, about, host |
-| events | Details, photos, capacity, approval (host or auto), price (0 = free) |
-| requests | Member, event, status (requested, waitlisted, approved, in, declined, expired), approved by (host or auto), approved at |
-| payments | Request, unique amount, method (UPI stage 1, Razorpay stage 2), status (pending, paid), confirmed by (host; later, automatic) |
-| check_ins | Member, event, time, method (QR or host) |
+| events | Cover and up to 6 photos, title, date and time, venue name, description, what to expect, who it's for, capacity, approval on or off, price (0 = free), one custom question; address and host UPI ID kept private until you're in |
+| requests | Member, event, answer to the host's question, status (requested, in, declined; waitlisted and expired later), approved by (host or auto), approved at |
+| payments | Request, unique amount, UPI reference (12 digits) and optional screenshot from the member, status (claimed, confirmed, refund due), confirmed by (host; later, automatic) |
+| check_ins | Member, event, time, method (host tap for the pilot; QR later) |
 | waves | From, to, event; mutual when both exist |
-| messages | Host thank-yous and feedback answers |
+| messages | Host updates to everyone going; thank-yous and feedback answers later |
+| notification_outbox | Every email, sent from hello@huco.space |
 | blocks, reports | Safety records |
 | analytics_events | Every meaningful tap and view |
 
 ## Pilot timeline
 
-- 23–29 Nov 2026: sign up five hosts; start incorporation, Razorpay and WhatsApp Business applications.
-- 30 Nov–20 Dec: build P0.
+Re-planned 30 Nov 2026.
+
+- 30 Nov–1 Dec: sprint 01, sign-in (Google) and profile.
+- 2–4 Dec: sprint 02, host experience.
+- 4–5 Dec: sprint 03, join, pay, approve; you're in; guest list; notification emails.
+- 5–6 Dec: the founder sets up production (Supabase, Google sign-in, Workspace SMTP, Vercel); deploy on 6 Dec.
+- 7 Dec: hosting, joining and paying work on production.
+- 8 Dec: the link goes out.
+- 8–10 Dec: check-in by tap, reminder, waves, report, block, remove, host update email (lite versions of 05–07).
+- 11 Dec, 6 pm: freeze.
 - 21 Dec: first live event (the founder's Claude session).
 - 28 Dec–21 Feb: 8-week pilot season; mid-season review 24 Jan.
 - 22 Feb 2027: go-or-change decision, including native apps.
