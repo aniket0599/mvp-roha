@@ -25,14 +25,27 @@ export async function latestSignInLink(email: string, since: Date): Promise<stri
   return link!;
 }
 
-/** Signs in through /sign-in with an email link from the local mail catcher. */
-export async function signIn(page: Page, email: string, next = "/events"): Promise<void> {
+/**
+ * Signs in through /sign-in with an email link from the local mail catcher
+ * (EMAIL_SIGNIN=on). Seeded people land on `next`; new people land on /welcome.
+ */
+export async function signIn(page: Page, email: string, next = "/events", landOn = next): Promise<void> {
   await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
   const since = new Date(Date.now() - 1000);
   await page.getByRole("textbox", { name: "Email" }).fill(email);
   await page.getByRole("button", { name: "Email me a link" }).click();
   await expect(page.getByText("Check your inbox.")).toBeVisible();
   await page.goto(await latestSignInLink(email, since));
+  await page.waitForURL((url) => url.pathname === landOn);
+}
+
+/** A brand-new member: signs in, confirms 18+, fills the profile, lands on `next`. */
+export async function signUp(page: Page, email: string, name: string, next = "/events"): Promise<void> {
+  await signIn(page, email, next, "/welcome");
+  await page.getByRole("button", { name: "I'm 18 or older" }).click();
+  await page.getByLabel("First name").fill(name);
+  await page.getByLabel("One interesting thing about you").fill("Plays the ukulele badly");
+  await page.getByRole("button", { name: "Done" }).click();
   await page.waitForURL((url) => url.pathname === next);
 }
 

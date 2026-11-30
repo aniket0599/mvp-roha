@@ -15,7 +15,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - run: npm ci
@@ -25,6 +25,9 @@ jobs:
 
       - name: Point the app at it
         run: npm run env:local
+
+      - name: Seed photos into Storage
+        run: npm run seed:storage
 
       - run: npm run typecheck
       - run: npm run lint

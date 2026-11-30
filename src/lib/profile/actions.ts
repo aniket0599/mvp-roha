@@ -1,0 +1,56 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createSessionClient } from "@/lib/supabase/server";
+import { trackServer } from "@/lib/analytics/server";
+import { safeNext } from "@/lib/routes";
+import { AVATARS } from "./server";
+import { isOwnPhotoPath, validateProfile, type ProfileErrors } from "./rules";
+
+export type SaveState = { status: "idle" } | { status: "error"; errors: ProfileErrors };
+
+/**
+ * Saves name, the interesting thing and the photo path. The photo itself was already
+ * uploaded from the browser into avatars/<user id>/; here we check it is there and
+ * remove any other files in the folder so exactly one photo is kept.
+ */
+export async function saveProfile(_prev: SaveState, form: FormData): Promise<SaveState> {
+  const supabase = createSessionClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/sign-in");
+
+  const mode = form.get("mode") === "edit" ? "edit" : "welcome";
+  const { values, errors } = validateProfile({ name: form.get("name"), hook: form.get("hook") });
+  const photoPath = String(form.get("photo_path") ?? "") || null;
+  if (photoPath && !isOwnPhotoPath(user.id, photoPath)) errors.photo = "That photo didn't upload. Try again.";
+
+  const { data: folder } = await supabase.storage.from(AVATARS).list(user.id, { limit: 100 });
+  const files = (folder ?? []).map((f) => `${user.id}/${f.name}`);
+  if (photoPath && !files.includes(photoPath)) errors.photo = "That photo didn't upload. Try again.";
+  if (Object.keys(errors).length > 0) return { status: "error", errors };
+
+  const { data: before } = await supabase
+    .from("profiles")
+    .select("name, hook, photo_path")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ name: values.name, hook: values.hook, photo_path: photoPath })
+    .eq("user_id", user.id);
+  if (error) return { status: "error", errors: { form: "That didn't save. Check your details and try again." } };
+
+  const stale = files.filter((f) => f !== photoPath);
+  if (stale.length > 0) await supabase.storage.from(AVATARS).remove(stale);
+
+  const firstTime = !before?.name || !before?.hook;
+  await trackServer(supabase, user.id, firstTime ? "profile_completed" : "profile_updated");
+  if (photoPath && photoPath !== before?.photo_path) await trackServer(supabase, user.id, "photo_uploaded");
+
+  revalidatePath("/you");
+  redirect(mode === "edit" ? "/you" : safeNext(String(form.get("next") ?? "")));
+}

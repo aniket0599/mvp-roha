@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { HOST_APPLY, isHostRoute, isMemberRoute, safeNext } from "@/lib/routes";
+import { HOST_APPLY, WELCOME, isHostRoute, isMemberRoute, safeNext } from "@/lib/routes";
 
 /**
  * Refreshes the Supabase session on every request and guards routes:
- * - signed out, member or host route → /sign-in?next=<path>
+ * - signed out, member, host or welcome route → /sign-in?next=<path>
+ * - signed in but not through first run (18+ and profile) → /welcome?next=<path>
  * - signed in, /host/* without profiles.is_host → /host/apply
- * Everything else (sign-in, auth callback, /api/events, manifest, sw.js, icons) is public.
+ * Everything else (sign-in, auth callback, /api/events, manifest, sw.js, brand) is public.
  */
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -32,7 +33,9 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const guarded = isMemberRoute(path) || isHostRoute(path);
+  const here = `${path}${request.nextUrl.search}`;
+  const isWelcome = path === WELCOME;
+  const guarded = isMemberRoute(path) || isHostRoute(path) || isWelcome;
 
   const redirectTo = (target: string) => {
     const url = request.nextUrl.clone();
@@ -45,26 +48,35 @@ export async function middleware(request: NextRequest) {
   };
 
   if (!user) {
-    if (guarded) {
-      const next = `${path}${request.nextUrl.search}`;
-      return redirectTo(`/sign-in?next=${encodeURIComponent(next)}`);
-    }
-    return response;
-  }
-
-  if (isHostRoute(path)) {
-    // Read on every request, so a dashboard flip of is_host applies at once.
-    const { data } = await supabase.from("profiles").select("is_host").eq("user_id", user.id).maybeSingle();
-    const isHost = data?.is_host === true;
-    if (!isHost && path !== HOST_APPLY) return redirectTo(HOST_APPLY);
-    if (isHost && path === HOST_APPLY) return redirectTo("/host");
+    return guarded ? redirectTo(`/sign-in?next=${encodeURIComponent(here)}`) : response;
   }
 
   if (path === "/sign-in") return redirectTo(safeNext(request.nextUrl.searchParams.get("next")));
+  if (!guarded) return response;
+
+  // Read on every request, so a dashboard flip of is_host or a finished profile applies at once.
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("is_host, adult_confirmed_at, name, hook")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  const firstRunDone = Boolean(profile?.adult_confirmed_at && profile.name && profile.hook);
+
+  if (isWelcome) {
+    // Done already (a refresh or the back button): straight to Events, not back into the flow.
+    return firstRunDone ? redirectTo("/events") : response;
+  }
+  if (!firstRunDone) return redirectTo(`${WELCOME}?next=${encodeURIComponent(here)}`);
+
+  if (isHostRoute(path)) {
+    const isHost = profile?.is_host === true;
+    if (!isHost && path !== HOST_APPLY) return redirectTo(HOST_APPLY);
+    if (isHost && path === HOST_APPLY) return redirectTo("/host");
+  }
 
   return response;
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons/).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|brand/|offline.html).*)"],
 };

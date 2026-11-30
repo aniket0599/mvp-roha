@@ -41,17 +41,17 @@ Tune the evaluator by reading its `qa.md` files. Where its judgement differs fro
 
 ## Sprints for the P0 MVP
 
-| # | Feature | Status |
-|---|---|---|
-| 00 | Foundations: Supabase, migrations and RLS, auth, legacy move, design tokens, app shell, CI | Passed QA round 2 (28 Nov 2026); Part B waits on founder setup |
-| 01 | Sign-in and profile with standing display | Contract proposed |
-| 02 | Host web app: create events; member event list | Not started |
-| 03 | Request to join: host approval or auto-approve, waitlist, 24 h payment hold; WhatsApp notifications | Not started |
-| 04 | Payment stage 1 (after approval): UPI link and QR, unique amounts, host's "Waiting for payment" list with a "Paid" tap, host nudges | Not started |
-| 05 | Event page after approval; home-screen install; QR pass | Not started |
-| 06 | Check-in at the door; standing goes live | Not started |
-| 07 | After the event: mutual waves, host thank-you and feedback, communities, host stats | Not started |
-| 08 | Safety basics (block, report, remove member) | Not started |
+Re-planned 30 Nov 2026. Hosting, joining and paying must work on production by 7 Dec; the link goes out 8 Dec; freeze 11 Dec, 6 pm.
+
+| # | Feature | Dates | Status |
+|---|---|---|---|
+| 00 | Foundations: Supabase, migrations and RLS, auth, legacy move, design tokens, app shell, CI | 23–28 Nov | Passed QA round 2 (28 Nov); PR to main |
+| 01 | Sign-in with Google and profile with standing | 30 Nov–1 Dec | Passed QA round 2 (30 Nov); founder's real Google sign-in still to do; B4 (no-store on redirects) carried to 02 |
+| 02 | Host experience: create and edit an event (cover and photos, details, price and UPI ID, capacity, approval, one question), poster preview, share link, host dashboard (requests with amount and UPI reference, going list) | 2–4 Dec | Not started |
+| 03 | Join, pay (UPI link, unique amount, reference and screenshot), request, approve or decline; you're in; guest list; notification emails (local mail catcher) | 4–5 Dec | Not started |
+| 04 | Production: hosted Supabase, Google sign-in, Workspace SMTP, Vercel; the founder sets up 5–6 Dec | 6 Dec | Not started |
+| 05–07 lite | Check-in by tap, reminder email, waves, report, block, remove member, host update email | 8–10 Dec | Not started |
+| — | Freeze | 11 Dec, 6 pm | |
 
 ## Cost note
 

@@ -171,12 +171,12 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
 set local role authenticated;
 select results_eq($$select show_ups, streak from public.member_standing where user_id = '00000000-0000-0000-0000-000000000003' and community_id = 'c0000000-0000-0000-0000-000000000001'$$,
-  $$values (1, 1)$$, 'Maya: 1 show-up, streak 1 in C1');
+  $$values (3, 3)$$, 'Maya: 3 show-ups, streak 3 in C1');
 reset role;
 delete from public.check_ins where user_id = '00000000-0000-0000-0000-000000000003' and event_id = 'e0000000-0000-0000-0000-000000000001';
 set local role authenticated;
 select results_eq($$select show_ups, streak from public.member_standing where user_id = '00000000-0000-0000-0000-000000000003' and community_id = 'c0000000-0000-0000-0000-000000000001'$$,
-  $$values (0, 0)$$, 'Maya: 0 after her check-in is removed');
+  $$values (2, 0)$$, 'Maya: 2 show-ups, streak 0 after her latest C1 check-in is removed');
 select throws_ok($$update public.member_standing set show_ups = 5$$, null, null, 'standing is not writable');
 reset role;
 select hasnt_column('public', 'profiles', 'show_ups', 'no stored standing on profiles');

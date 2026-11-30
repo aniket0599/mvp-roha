@@ -22,7 +22,7 @@ select throws_ok('select count(*) from public.blocks', '42501', null, 'anon: blo
 select throws_ok('select count(*) from public.reports', '42501', null, 'anon: reports denied');
 select throws_ok('select count(*) from public.analytics_events', '42501', null, 'anon: analytics denied');
 select throws_ok('select count(*) from public.member_contacts', '42501', null, 'anon: member_contacts denied');
-select set_eq('select id::text from public.events', array['e0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000003'], 'anon: published E1 and E3, not draft E2');
+select set_eq('select id::text from public.events', array['e0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000005', 'e0000000-0000-0000-0000-000000000006', 'e0000000-0000-0000-0000-000000000007', 'e0000000-0000-0000-0000-000000000008'], 'anon: every published event, not draft E2');
 select is((select count(*) from public.communities)::int, 2, 'anon: communities are public');
 reset role;
 
@@ -92,8 +92,8 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 set local role authenticated;
 select set_eq('select id::text from public.requests',
-  array['a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000007'],
-  'Hana: every E1/E2 request, none of E3');
+  array['a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000007', 'a0000000-0000-0000-0000-000000000043', 'a0000000-0000-0000-0000-000000000053'],
+  'Hana: every C1 request, none of C2');
 select is((select count(*) from public.payments)::int, 4, 'Hana: all four E1 payments');
 select is((select count(*) from public.payments where event_id = 'e0000000-0000-0000-0000-000000000003')::int, 0, 'Hana: no E3 payments');
 select set_eq('select event_id::text from public.event_private', array['e0000000-0000-0000-0000-000000000001'], 'Hana: her own event_private only');
@@ -105,7 +105,7 @@ reset role;
 -- ── Omar (host of C2) ──
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 set local role authenticated;
-select set_eq('select id::text from public.requests', array['a0000000-0000-0000-0000-000000000015'], 'Omar: only E3 requests');
+select set_eq('select id::text from public.requests', array['a0000000-0000-0000-0000-000000000015', 'a0000000-0000-0000-0000-000000000063', 'a0000000-0000-0000-0000-000000000083'], 'Omar: only C2 requests');
 select is((select count(*) from public.payments where event_id = 'e0000000-0000-0000-0000-000000000001')::int, 0, 'Omar: no E1 payments');
 select set_eq('select event_id::text from public.event_private', array['e0000000-0000-0000-0000-000000000003'], 'Omar: only E3 event_private');
 select is((select count(*) from public.events where id = 'e0000000-0000-0000-0000-000000000002')::int, 0, 'Omar: not Hana''s draft');
