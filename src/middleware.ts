@@ -1,24 +1,70 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import { HOST_APPLY, isHostRoute, isMemberRoute, safeNext } from "@/lib/routes";
 
-export const UID_COOKIE = "around_uid";
+/**
+ * Refreshes the Supabase session on every request and guards routes:
+ * - signed out, member or host route → /sign-in?next=<path>
+ * - signed in, /host/* without profiles.is_host → /host/apply
+ * Everything else (sign-in, auth callback, /api/events, manifest, sw.js, icons) is public.
+ */
+export async function middleware(request: NextRequest) {
+  let response = NextResponse.next({ request });
 
-// Ensure every visitor carries a stable, anonymous id. This is the only
-// identifier we store — no accounts, no personal auth. It exists so a phone can
-// recognise "its own" profile and so analytics can be attributed anonymously.
-export function middleware(req: NextRequest) {
-  const res = NextResponse.next();
-  if (!req.cookies.get(UID_COOKIE)) {
-    const uid = `u_${crypto.randomUUID()}`;
-    res.cookies.set(UID_COOKIE, uid, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 365,
-    });
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: (toSet) => {
+          toSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          response = NextResponse.next({ request });
+          toSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        },
+      },
+    },
+  );
+
+  // getUser() validates the token with Supabase and refreshes it when expired.
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const path = request.nextUrl.pathname;
+  const guarded = isMemberRoute(path) || isHostRoute(path);
+
+  const redirectTo = (target: string) => {
+    const url = request.nextUrl.clone();
+    const [pathname, search = ""] = target.split("?");
+    url.pathname = pathname;
+    url.search = search ? `?${search}` : "";
+    const redirect = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
+  };
+
+  if (!user) {
+    if (guarded) {
+      const next = `${path}${request.nextUrl.search}`;
+      return redirectTo(`/sign-in?next=${encodeURIComponent(next)}`);
+    }
+    return response;
   }
-  return res;
+
+  if (isHostRoute(path)) {
+    // Read on every request, so a dashboard flip of is_host applies at once.
+    const { data } = await supabase.from("profiles").select("is_host").eq("user_id", user.id).maybeSingle();
+    const isHost = data?.is_host === true;
+    if (!isHost && path !== HOST_APPLY) return redirectTo(HOST_APPLY);
+    if (isHost && path === HOST_APPLY) return redirectTo("/host");
+  }
+
+  if (path === "/sign-in") return redirectTo(safeNext(request.nextUrl.searchParams.get("next")));
+
+  return response;
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons/).*)"],
 };

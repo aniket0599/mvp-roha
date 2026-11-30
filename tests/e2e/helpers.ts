@@ -1,0 +1,41 @@
+import { expect, type Page } from "@playwright/test";
+
+const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
+
+type MailpitSearch = { messages: { ID: string; Created: string }[] };
+
+/** Waits for the newest sign-in email to `email` sent after `since`, and returns its link. */
+export async function latestSignInLink(email: string, since: Date): Promise<string> {
+  let link: string | null = null;
+  await expect
+    .poll(
+      async () => {
+        const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}&limit=1`);
+        const { messages } = (await res.json()) as MailpitSearch;
+        const message = messages[0];
+        if (!message || new Date(message.Created) < since) return false;
+        const full = (await (await fetch(`${MAILPIT}/api/v1/message/${message.ID}`)).json()) as { HTML: string };
+        const href = /href="([^"]+token_hash[^"]+)"/.exec(full.HTML)?.[1];
+        link = href ? href.replaceAll("&amp;", "&") : null;
+        return Boolean(link);
+      },
+      { timeout: 20_000, message: `sign-in email to ${email}` },
+    )
+    .toBe(true);
+  return link!;
+}
+
+/** Signs in through /sign-in with an email link from the local mail catcher. */
+export async function signIn(page: Page, email: string, next = "/events"): Promise<void> {
+  await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
+  const since = new Date(Date.now() - 1000);
+  await page.getByRole("textbox", { name: "Email" }).fill(email);
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await expect(page.getByText("Check your inbox.")).toBeVisible();
+  await page.goto(await latestSignInLink(email, since));
+  await page.waitForURL((url) => url.pathname === next);
+}
+
+export function uniqueEmail(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@huco.test`;
+}

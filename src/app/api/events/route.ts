@@ -1,30 +1,27 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getStore } from "@/lib/store";
-import { track } from "@/lib/analytics";
-import { getUserId } from "@/lib/session";
-import { ANALYTICS_EVENTS } from "@/lib/analytics";
-import type { AnalyticsEventName } from "@/lib/types";
+import { NextResponse, type NextRequest } from "next/server";
+import { createSessionClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { supabaseAnalyticsRepo } from "@/lib/repos/analytics";
+import { recordFromBody } from "@/lib/analytics/record";
+import { MAX_BODY_BYTES } from "@/lib/analytics/events";
 
-// Generic client-side analytics sink. Only accepts the whitelisted event names.
-export async function POST(req: NextRequest) {
-  const body = await req.json().catch(() => ({}));
-  const name = body?.name as AnalyticsEventName;
-  if (!ANALYTICS_EVENTS.includes(name)) {
-    return NextResponse.json({ error: "unknown event" }, { status: 400 });
-  }
+/**
+ * Analytics sink. Signed in: written with the person's session (RLS: own user_id only).
+ * Signed out: written server-side with a null user id. Returns no data.
+ */
+export async function POST(request: NextRequest) {
+  const length = Number(request.headers.get("content-length") ?? "0");
+  if (length > MAX_BODY_BYTES) return NextResponse.json({ ok: false }, { status: 400 });
+  const raw = await request.text().catch(() => "");
 
-  let spaceId: string | null = body?.spaceId ?? null;
-  if (!spaceId && body?.venueId) {
-    const space = await getStore().getSpaceByVenue(body.venueId);
-    spaceId = space?.id ?? null;
-  }
+  const session = createSessionClient();
+  const {
+    data: { user },
+  } = await session.auth.getUser();
 
-  await track(name, {
-    userId: getUserId(),
-    spaceId,
-    targetProfileId: body?.targetProfileId ?? null,
-    category: body?.category ?? null,
-  });
+  const result = user
+    ? await recordFromBody(raw, { userId: user.id, repo: supabaseAnalyticsRepo(session) })
+    : await recordFromBody(raw, { userId: null, repo: supabaseAnalyticsRepo(createAdminClient()) });
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: result.status === 202 }, { status: result.status });
 }

@@ -1,0 +1,57 @@
+/** Every analytics event name huco records. /api/events rejects anything else. */
+export const ANALYTICS_EVENTS = [
+  "page_viewed",
+  "tab_switched",
+  "sign_in_link_requested",
+  "sign_in_google_started",
+  "signed_in",
+  "signed_out",
+] as const;
+
+export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];
+
+/** Small, flat, string-only properties. No personal data. */
+export type AnalyticsProps = Record<string, string>;
+
+export interface AnalyticsEvent {
+  name: AnalyticsEventName;
+  userId: string | null;
+  props: AnalyticsProps;
+}
+
+export function isAnalyticsEventName(value: unknown): value is AnalyticsEventName {
+  return typeof value === "string" && (ANALYTICS_EVENTS as readonly string[]).includes(value);
+}
+
+export const MAX_BODY_BYTES = 2048;
+const MAX_PROPS = 8;
+const MAX_PROP_LENGTH = 200;
+
+/**
+ * Parse an /api/events body. Returns null for anything malformed. Any user id in
+ * the body is ignored: the server decides who the event belongs to.
+ */
+export function parseAnalyticsBody(raw: string): { name: AnalyticsEventName; props: AnalyticsProps } | null {
+  if (raw.length === 0 || new TextEncoder().encode(raw).length > MAX_BODY_BYTES) return null;
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
+  const { name, props } = body as { name?: unknown; props?: unknown };
+  if (!isAnalyticsEventName(name)) return null;
+
+  const clean: AnalyticsProps = {};
+  if (props !== undefined) {
+    if (typeof props !== "object" || props === null || Array.isArray(props)) return null;
+    const entries = Object.entries(props);
+    if (entries.length > MAX_PROPS) return null;
+    for (const [key, value] of entries) {
+      if (!/^[a-z_]{1,40}$/.test(key) || typeof value !== "string" || value.length > MAX_PROP_LENGTH) return null;
+      clean[key] = value;
+    }
+  }
+  return { name, props: clean };
+}
