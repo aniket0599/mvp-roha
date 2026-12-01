@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { latestSignInLink, signIn, uniqueEmail } from "./helpers";
+import { signInAs } from "./admin";
 
 // Regression tests from sprint 00 QA round 1.
 
@@ -56,10 +57,13 @@ async function setName(userId: string, name: string) {
 test("the host screen never scrolls sideways at 390px, even with a long name (B4)", async ({ page }) => {
   await setName(HANA, "Hanamaritzabellawonderland");
   try {
-    await signIn(page, "hana@huco.test", "/host");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Hanamaritzabellawonderland");
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+    await signInAs(page, "hana@huco.test", "/host");
+    await expect(page.getByRole("heading", { level: 1, name: "Your events" })).toBeVisible();
+    for (const path of ["/host", "/host/events/e0000000-0000-0000-0000-000000000009"]) {
+      await page.goto(path);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, path).toBeLessThanOrEqual(0);
+    }
   } finally {
     await setName(HANA, "Hana");
   }

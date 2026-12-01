@@ -1,4 +1,5 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
+import { redirectNoStore } from "@/lib/no-store";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createSessionClient } from "@/lib/supabase/server";
 import { trackServer } from "@/lib/analytics/server";
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
     const target = new URL("/sign-in", url.origin);
     target.searchParams.set("error", reason);
     target.searchParams.set("next", next);
-    return NextResponse.redirect(target);
+    return redirectNoStore(target);
   };
 
   // Google returns ?error=access_denied when someone cancels.
@@ -35,14 +36,14 @@ export async function GET(request: NextRequest) {
     const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
     if (error || !data.user) return backToSignIn("link");
     await trackServer(supabase, data.user.id, "signed_in", { method: "email" });
-    return NextResponse.redirect(new URL(next, url.origin));
+    return redirectNoStore(new URL(next, url.origin));
   }
 
   if (code) {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (error || !data.user) return backToSignIn("google");
     await trackServer(supabase, data.user.id, "signed_in", { method: data.user.app_metadata.provider ?? "google" });
-    return NextResponse.redirect(new URL(next, url.origin));
+    return redirectNoStore(new URL(next, url.origin));
   }
 
   return backToSignIn("link");

@@ -20,3 +20,20 @@ if (uploadError) throw uploadError;
 const { error: updateError } = await admin.from("profiles").update({ photo_path: path }).eq("user_id", MAYA);
 if (updateError) throw updateError;
 console.log(`Seeded avatars/${path}`);
+
+// E3: a real cover and two photos, so posters with photos are tested (sprint 02).
+const E3 = "e0000000-0000-0000-0000-000000000003";
+const e3Files = ["e3-cover.jpg", "e3-photo-1.jpg", "e3-photo-2.jpg"];
+for (const file of e3Files) {
+  const { error } = await admin.storage
+    .from("event-photos")
+    .upload(`${E3}/${file}`, readFileSync(`supabase/seed-assets/${file}`), { contentType: "image/jpeg", upsert: true });
+  if (error) throw error;
+}
+const { error: e3Error } = await admin
+  .from("events")
+  .update({ cover_path: `${E3}/e3-cover.jpg`, photo_paths: [`${E3}/e3-photo-1.jpg`, `${E3}/e3-photo-2.jpg`] })
+  .eq("id", E3);
+if (e3Error) throw e3Error;
+console.log("Seeded event-photos for E3");
+

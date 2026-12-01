@@ -27,7 +27,7 @@ test("a new member signs in and switches tabs", async ({ page }) => {
 
   const nav = page.getByRole("navigation", { name: "Main" });
   const screens = [
-    { tab: "Events", path: "/events", heading: "Soon." },
+    { tab: "Events", path: "/events", heading: "What's on" },
     { tab: "Waves", path: "/waves", heading: "No waves yet." },
     { tab: "You", path: "/you", heading: "Smokey" },
   ];

@@ -77,3 +77,32 @@ Helper and trigger functions live in a `private` schema that the API does not ex
 
 
 RLS on every table from the first migration; evaluator tests as stranger, member and host each sprint. When Gmail arrives (P1): tokens encrypted, read-only scope, webhook signature checked. Passes signed and expiring. Email never leaves the auth tables; the phone number lives only in `member_contacts`, readable by its owner and the server. Rate limits on sign-in, requests, waves. DPDP: consent at sign-up (and separately for Gmail, when it arrives); data download and deletion; 18+.
+
+## Revised plan for the first event on 12 Dec (decided 29–30 Nov)
+
+The first live event is on 12 Dec: a paid group of 10–15 people in a café, hosted by an influencer who runs it herself in the host app. Sprint 00 and sprint 01 are done. Everything below is cut to what one real event needs.
+
+**The real deadline is 7 Dec:** the host shares the link on 8 Dec, so hosting, joining and paying must work on production by 7 Dec. Check-in, waves and safety can land by 12 Dec.
+
+| Dates | Work | Scope for 12 Dec |
+| --- | --- | --- |
+| 30 Nov – 1 Dec | 01 Sign-in and profile (done) | Google sign-in only, 18+, profile with photo, name, one interesting thing, phone; welcome email |
+| 2 – 4 Dec | 02 Host experience | Create and edit an event, modelled on Luma and Partiful: cover photo plus up to 6 photos (Supabase Storage), title, date and time, venue name and address (address visible only to members who are in), description, what to expect, who it's for, price and UPI ID, capacity, approval on or off, one custom question for guests; poster preview as guests will see it; share link; host dashboard with requests (amount and UPI reference), going list, edit event; event list for members |
+| 4 – 5 Dec | 03 Join and pay | Attendee pays the host's UPI from a link with a unique amount, pastes the 12-digit UPI reference and an optional screenshot, then asks to join (plus the host's question). Host sees amount and reference, checks her UPI app, approves (= in) or declines (she refunds by hand). You're in page with venue, time, what to expect and the guest list. Emails at each step |
+| 5 – 6 Dec | Go live (founder setup) | Hosted Supabase (Mumbai), Google OAuth published to production (no logo yet), Vercel on huco.space, Google Workspace SMTP app password for hello@huco.space, CI passing; first production deploy on 6 Dec |
+| 7 Dec | Host walkthrough | The host creates the real event on production; the founder and two friends do a full paid join on real phones |
+| 8 Dec | Link goes out | Requests come in from 8 to 11 Dec |
+| 8 – 10 Dec | 05 + 06 + 07 lite | Host checks people in by tapping names; reminder email the day before; mutual waves after the event; report, block, host removes a member; host sends an update email to everyone going |
+| 11 Dec | Freeze | Nothing new after 6 pm; reminder email goes out |
+| 12 Dec | First event | Waves open that night |
+
+**Decisions (30 Nov):**
+
+- Sign-in is Google only for the pilot. Email sign-in links and their templates are out of scope (keep the code path off, not deleted).
+- Notification emails are sent from hello@huco.space through Google Workspace SMTP with an app password in `.env.local`: welcome, request received, new request (to the host), you're in (venue, time, what to expect), declined, reminder the day before, waves after the event, and the host's update to everyone going. Use the local mail catcher until production.
+- For this paid event, the attendee pays first and pastes the proof; one host approval lets them in. This replaces approve-then-pay for now.
+- Profiles are visible to each other only once both people are in the same event.
+
+**Moved after 12 Dec:** QR pass and scanner, home-screen install prompt, host thank-you and feedback, communities, host stats, waitlist automation, payment nudges, email sign-in links, WhatsApp messages.
+
+**If behind on 8 Dec:** waves ship on 13 Dec and open the day after the event; check-in falls back to the founder marking names in the host page. The 8 Dec link date does not move.

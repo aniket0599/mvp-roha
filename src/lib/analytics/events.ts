@@ -11,6 +11,12 @@ export const ANALYTICS_EVENTS = [
   "profile_completed",
   "profile_updated",
   "photo_uploaded",
+  "event_draft_saved",
+  "event_published",
+  "event_updated",
+  "event_preview_viewed",
+  "share_link_copied",
+  "event_page_viewed",
 ] as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];

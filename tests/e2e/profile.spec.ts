@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { signIn, signUp, uniqueEmail } from "./helpers";
-import { E3, MAYA, avatarFiles, clientAs, eventCount, userIdByName } from "./admin";
+import { E3, MAYA, avatarFiles, clientAs, eventCount, signInAs, userIdByName } from "./admin";
 
 const JPEG = readFileSync("supabase/seed-assets/maya.jpg");
 const PNG = readFileSync("public/brand/icon-192.png");
@@ -42,7 +42,8 @@ test("first run: 18+, profile errors, then back to the shared event", async ({ p
 
   await page.getByLabel("First name").fill(name);
   await page.getByRole("button", { name: "Done" }).click();
-  await expect(page).toHaveURL(`/events/${E3}`);
+  // /events/<id> now redirects to the event's share link (sprint 02).
+  await expect(page).toHaveURL(/\/e\/[a-hjkmnp-z2-9]{8}$/);
 
   // Done: /welcome no longer leads back into the flow.
   await page.goto("/welcome");
@@ -102,7 +103,8 @@ test("photo: bad files are refused, a replacement leaves exactly one file", asyn
 });
 
 test("Maya's standing: 5 show-ups, a Regular C1 stamp, a C2 stamp", async ({ page }) => {
-  await signIn(page, "maya@huco.test", "/you");
+  // Seeded people sign in directly: parallel email links for one person cancel each other.
+  await signInAs(page, "maya@huco.test", "/you");
   await expect(page.locator("main")).toContainText("5");
   const stamps = page.getByRole("list", { name: "Stamps" }).getByRole("listitem");
   await expect(stamps).toHaveCount(2);

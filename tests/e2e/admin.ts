@@ -42,3 +42,29 @@ export async function avatarFiles(userId: string): Promise<string[]> {
 
 export const MAYA = "00000000-0000-0000-0000-000000000003";
 export const E3 = "e0000000-0000-0000-0000-000000000003";
+
+/** Signs a browser page in as a seeded person without the mail catcher (local only). */
+export async function signInAs(page: import("@playwright/test").Page, email: string, next = "/events"): Promise<void> {
+  // Tests run in parallel; a new link for the same person can use up one still in flight,
+  // so try again when the callback reports the link as used.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { data, error } = await admin().auth.admin.generateLink({ type: "magiclink", email });
+    if (error) throw error;
+    await page.goto(
+      `/auth/callback?next=${encodeURIComponent(next)}&token_hash=${data.properties.hashed_token}&type=magiclink`,
+    );
+    if (!page.url().includes("/sign-in?error=link")) return;
+  }
+  throw new Error(`could not sign in ${email}`);
+}
+
+export const E9 = "e0000000-0000-0000-0000-000000000009";
+export const E2 = "e0000000-0000-0000-0000-000000000002";
+export const E9_VENUE = "Kettle & Quince Café";
+export const E9_ADDRESS = "IVYLANE77";
+export const E9_UPI = "hana.e9@okaxis";
+
+export async function codeOf(eventId: string): Promise<string> {
+  const { data } = await admin().from("events").select("code").eq("id", eventId).single();
+  return data!.code as string;
+}

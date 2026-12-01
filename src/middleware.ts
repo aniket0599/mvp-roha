@@ -43,6 +43,7 @@ export async function middleware(request: NextRequest) {
     url.pathname = pathname;
     url.search = search ? `?${search}` : "";
     const redirect = NextResponse.redirect(url);
+    redirect.headers.set("Cache-Control", "no-store");
     response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
     return redirect;
   };
@@ -52,7 +53,9 @@ export async function middleware(request: NextRequest) {
   }
 
   if (path === "/sign-in") return redirectTo(safeNext(request.nextUrl.searchParams.get("next")));
-  if (!guarded) return response;
+  // Event pages are public, but a signed-in person finishes first run (18+, profile) first.
+  const eventPage = path.startsWith("/e/");
+  if (!guarded && !eventPage) return response;
 
   // Read on every request, so a dashboard flip of is_host or a finished profile applies at once.
   const { data: profile } = await supabase
@@ -67,6 +70,7 @@ export async function middleware(request: NextRequest) {
     return firstRunDone ? redirectTo("/events") : response;
   }
   if (!firstRunDone) return redirectTo(`${WELCOME}?next=${encodeURIComponent(here)}`);
+  if (eventPage) return response;
 
   if (isHostRoute(path)) {
     const isHost = profile?.is_host === true;
