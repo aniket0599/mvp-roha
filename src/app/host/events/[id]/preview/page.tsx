@@ -25,9 +25,12 @@ export default async function PreviewPage({ params, searchParams }: { params: { 
 
   return (
     <main className="mx-auto flex max-w-[560px] flex-col gap-6">
-      <div className="flex flex-col gap-4 rounded-[22px] bg-moon p-4 text-deep-lilac">
+      {/* Whole-pixel line heights throughout the bar, so the guest page below always starts on
+          a whole pixel: a half-pixel offset re-anti-aliases every text edge, and the preview
+          must look exactly like the guest page. */}
+      <div className="flex flex-col gap-4 rounded-[22px] bg-moon p-4 leading-6 text-deep-lilac">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[17px] font-bold">Preview: this is what guests see</p>
+          <p className="text-[17px] font-bold leading-6">Preview: this is what guests see</p>
           <Link href={`/host/events/${event.id}/edit`} className="focus-ring inline-flex min-h-[44px] items-center rounded-full px-3 text-[15px] font-semibold underline underline-offset-4">
             Edit
           </Link>

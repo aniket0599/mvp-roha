@@ -51,6 +51,10 @@ test("B1: at laptop width the preview and the guest page are the same size and p
     const a = hana.getByTestId("event-page");
     const b = sam.getByTestId("event-page");
     const [boxA, boxB] = [await a.boundingBox(), await b.boundingBox()];
+    // A half-pixel offset re-anti-aliases every edge (seen on CI's Linux), so both posters
+    // must start on a whole pixel.
+    expect(Number.isInteger(boxA!.y), `${width}px: preview starts at y=${boxA!.y}`).toBe(true);
+    expect(Number.isInteger(boxB!.y), `${width}px: guest page starts at y=${boxB!.y}`).toBe(true);
     expect(boxA!.width, `${width}px width`).toBe(boxB!.width);
     expect(boxA!.height, `${width}px height`).toBe(boxB!.height);
     const [shotA, shotB] = [await a.screenshot({ animations: "disabled" }), await b.screenshot({ animations: "disabled" })];
