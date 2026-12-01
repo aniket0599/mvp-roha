@@ -53,8 +53,14 @@ test("B1: at laptop width the preview and the guest page are the same size and p
     const [boxA, boxB] = [await a.boundingBox(), await b.boundingBox()];
     expect(boxA!.width, `${width}px width`).toBe(boxB!.width);
     expect(boxA!.height, `${width}px height`).toBe(boxB!.height);
-    const visible = await visibleDifference(hana, await a.screenshot({ animations: "disabled" }), await b.screenshot({ animations: "disabled" }));
-    expect(visible, `${width}px: pixels that differ visibly`).toBe(0);
+    const [shotA, shotB] = [await a.screenshot({ animations: "disabled" }), await b.screenshot({ animations: "disabled" })];
+    const visible = await visibleDifference(hana, shotA, shotB);
+    if (visible > 0) {
+      // Keep both images in the report so a failure can be looked at, not guessed at.
+      await test.info().attach(`preview-${width}.png`, { body: shotA, contentType: "image/png" });
+      await test.info().attach(`guest-${width}.png`, { body: shotB, contentType: "image/png" });
+    }
+    expect(visible, `${width}px: pixels that differ visibly (preview at y=${boxA!.y}, guest at y=${boxB!.y})`).toBe(0);
     await hana.context().close();
     await sam.context().close();
   }
