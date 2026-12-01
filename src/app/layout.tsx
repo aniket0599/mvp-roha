@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import { colors } from "@/lib/design/tokens";
+import { siteUrl } from "@/lib/site";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
@@ -19,6 +20,8 @@ const figtree = Figtree({
 });
 
 export const metadata: Metadata = {
+  // Absolute URLs for og:image and og:url come from the configured site, not the request host.
+  metadataBase: new URL(siteUrl()),
   title: "huco",
   description: "Small events, the same faces, real friends.",
   applicationName: "huco",

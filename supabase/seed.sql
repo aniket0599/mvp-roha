@@ -10,6 +10,7 @@
 --   Ben   C1 member; E1 in, checked in; has blocked Maya; hides shared communities
 --   Cleo  cohost of C1 but is_host false
 --   Nia   brand new (sprint 01): no profile, 18+ not confirmed
+--   Ira   host with nothing yet (sprint 02): no community, no events
 
 -- ids: 0…01 Hana, 02 Omar, 03 Maya, 04 Ravi, 05 Tara, 06 Sam, 07 Ben, 08 Cleo
 insert into auth.users (
@@ -73,9 +74,14 @@ insert into public.events (id, community_id, title, starts_at, area, capacity, a
   ('e0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000001', 'Supper No. 5', now() + interval '11 days', 'Sector 29', 20, 'host', 80000, 'Draft.', 'draft'),
   ('e0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000002', 'Catan & Chai', now() + interval '6 days', 'Golf Course Road', 16, 'auto', 0, 'Bring a game.', 'published');
 
-insert into public.event_private (event_id, venue, address, host_upi_id) values
-  ('e0000000-0000-0000-0000-000000000001', 'The Long Table', '14 Galleria Market, DLF Phase IV', 'hana@okhdfc'),
-  ('e0000000-0000-0000-0000-000000000003', 'Omar''s studio', 'B-12 Golf Course Road', 'omar@okicici');
+insert into public.event_private (event_id, venue_name, address) values
+  ('e0000000-0000-0000-0000-000000000001', 'The Long Table', '14 Galleria Market, DLF Phase IV'),
+  ('e0000000-0000-0000-0000-000000000002', 'The Long Table', null),
+  ('e0000000-0000-0000-0000-000000000003', 'Omar''s studio', 'B-12 Golf Course Road');
+
+insert into public.event_payment_details (event_id, upi_id) values
+  ('e0000000-0000-0000-0000-000000000001', 'hana@okhdfc'),
+  ('e0000000-0000-0000-0000-000000000002', 'hana.e2@okhdfc');
 
 insert into public.requests (id, event_id, user_id, status, approved_by, approved_at) values
   ('a0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', 'in', 'host', now() - interval '10 days'),
@@ -138,3 +144,70 @@ insert into auth.users (
 insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
 values (gen_random_uuid(), '00000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000009',
   '{"sub":"00000000-0000-0000-0000-000000000009","email":"nia@huco.test","email_verified":true}', 'email', now(), now(), now());
+
+-- ─── Sprint 02 additions ──────────────────────────────────────────────────
+--   Every event gets its creator, "hosted by" and the new text fields.
+--   E9: Hana's upcoming paid event (4 days out, 7:30 pm India time), Sun poster, no cover.
+--       Its venue name, address and UPI ID are unique strings used by the leak checks;
+--       they appear nowhere else (not even in E9's own text).
+--       Maya in (paid ₹800.17); Tara requested (₹800.42, answer); Ravi requested later (₹800.31).
+--   Ira: a host with no community and no events yet, like the first real host.
+--   E3's cover and photos are uploaded by `npm run seed:storage`.
+
+update public.events e set
+  created_by = c.owner_id,
+  hosted_by = (select p.name from public.profiles p where p.user_id = c.owner_id),
+  description = 'Long tables, strangers, and one shared pot.',
+  what_to_expect = 'Three courses, two hours, everyone cooks one thing.',
+  who_for = 'Anyone who likes food and new people.'
+from public.communities c
+where c.id = e.community_id;
+
+update public.events set area = 'Sector 29' where id = 'e0000000-0000-0000-0000-000000000002';
+update public.events set
+  description = 'Bring a game you love, or learn one of ours.',
+  what_to_expect = 'Chai, snacks and four tables of games.',
+  who_for = 'First-timers welcome.'
+where id = 'e0000000-0000-0000-0000-000000000003';
+
+insert into public.events (
+  id, community_id, created_by, title, starts_at, area, capacity, approval, price_paise, status,
+  hosted_by, description, what_to_expect, who_for, custom_question, poster_color
+) values (
+  'e0000000-0000-0000-0000-000000000009', 'c0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001',
+  'Winter Supper Club',
+  (date_trunc('day', now() at time zone 'Asia/Kolkata') + interval '4 days 19 hours 30 minutes') at time zone 'Asia/Kolkata',
+  'Sector 29', 15, 'host', 80000, 'published',
+  'Hana', 'A long table, a slow dinner, and fifteen people you have not met yet.',
+  'Four courses, one shared pot, and a seat next to someone new.', 'People who love food and want to meet new people.',
+  'What should we cook together?', 'sun'
+);
+
+insert into public.event_private (event_id, venue_name, address) values
+  ('e0000000-0000-0000-0000-000000000009', 'Kettle & Quince Café', 'IVYLANE77, 9 Ivy Lane, DLF Phase IV');
+insert into public.event_payment_details (event_id, upi_id) values
+  ('e0000000-0000-0000-0000-000000000009', 'hana.e9@okaxis');
+
+insert into public.requests (id, event_id, user_id, status, approved_by, approved_at, answer, created_at) values
+  ('a0000000-0000-0000-0000-000000000093', 'e0000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000003', 'in', 'host', now() - interval '1 day', 'Something with mushrooms', now() - interval '2 days'),
+  ('a0000000-0000-0000-0000-000000000095', 'e0000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000005', 'requested', null, null, 'A big pot of rajma', now() - interval '5 hours'),
+  ('a0000000-0000-0000-0000-000000000094', 'e0000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000004', 'requested', null, null, null, now() - interval '2 hours');
+
+insert into public.payments (request_id, event_id, amount_paise, status, confirmed_by, confirmed_at, upi_reference) values
+  ('a0000000-0000-0000-0000-000000000093', 'e0000000-0000-0000-0000-000000000009', 80017, 'paid', 'host', now() - interval '1 day', '433118265907'),
+  ('a0000000-0000-0000-0000-000000000095', 'e0000000-0000-0000-0000-000000000009', 80042, 'pending', null, null, '433120771642'),
+  ('a0000000-0000-0000-0000-000000000094', 'e0000000-0000-0000-0000-000000000009', 80031, 'pending', null, null, '433121098354');
+
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, email_change, email_change_token_new, recovery_token
+) values (
+  '00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000010', 'authenticated', 'authenticated',
+  'ira@huco.test', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', ''
+);
+insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+values (gen_random_uuid(), '00000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000010',
+  '{"sub":"00000000-0000-0000-0000-000000000010","email":"ira@huco.test","email_verified":true}', 'email', now(), now(), now());
+update public.profiles set name = 'Ira', hook = 'Hosts the best café nights in town', adult_confirmed_at = now(), is_host = true
+where user_id = '00000000-0000-0000-0000-000000000010';

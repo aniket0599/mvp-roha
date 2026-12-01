@@ -11,6 +11,7 @@ export async function requireHost(): Promise<ProfileSummary> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/sign-in?next=/host");
+
   const profile = await supabaseProfilesRepo(supabase).get(user.id);
   if (!profile?.isHost) redirect(HOST_APPLY);
   return profile;

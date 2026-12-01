@@ -1,0 +1,175 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { toIndiaInputs } from "./time";
+import { eventPhotoUrl } from "./load";
+import type { EventInput } from "./validate";
+import type { PosterColor } from "./types";
+
+/** Communities where this person hosts (role `host`). */
+export async function hostCommunityIds(client: SupabaseClient, userId: string): Promise<string[]> {
+  const { data } = await client.from("community_members").select("community_id").eq("user_id", userId).eq("role", "host");
+  return (data ?? []).map((r) => r.community_id as string);
+}
+
+export interface HostEvent {
+  id: string;
+  code: string;
+  createdBy: string | null;
+  status: "draft" | "published" | "cancelled";
+  input: EventInput;
+  coverUrl: string | null;
+  photoUrls: string[];
+  hasRequests: boolean;
+  going: number;
+}
+
+/** An event this host may edit, with everything the form needs; null if not theirs. */
+export async function loadHostEvent(client: SupabaseClient, userId: string, id: string): Promise<HostEvent | null> {
+  const communities = await hostCommunityIds(client, userId);
+  if (communities.length === 0) return null;
+  const { data: e } = await client
+    .from("events")
+    .select(
+      "id, code, created_by, status, community_id, title, starts_at, area, hosted_by, description, what_to_expect, who_for, price_paise, capacity, approval, custom_question, poster_color, cover_path, photo_paths",
+    )
+    .eq("id", id)
+    .in("community_id", communities)
+    .maybeSingle();
+  if (!e) return null;
+  const [{ data: p }, { data: pay }, { data: reqs }] = await Promise.all([
+    client.from("event_private").select("venue_name, address").eq("event_id", id).maybeSingle(),
+    client.from("event_payment_details").select("upi_id").eq("event_id", id).maybeSingle(),
+    client.from("requests").select("status").eq("event_id", id),
+  ]);
+  const when = e.starts_at ? toIndiaInputs(e.starts_at) : { date: "", time: "" };
+  const photos = (e.photo_paths as string[] | null) ?? [];
+  return {
+    id: e.id,
+    code: e.code,
+    createdBy: e.created_by,
+    status: e.status,
+    hasRequests: (reqs ?? []).length > 0,
+    going: (reqs ?? []).filter((r) => r.status === "in").length,
+    coverUrl: e.cover_path ? eventPhotoUrl(e.cover_path) : null,
+    photoUrls: photos.map(eventPhotoUrl),
+    input: {
+      id: e.id,
+      title: e.title ?? "",
+      date: when.date,
+      time: when.time,
+      area: e.area ?? "",
+      venueName: p?.venue_name ?? "",
+      address: p?.address ?? "",
+      hostedBy: e.hosted_by ?? "",
+      description: e.description ?? "",
+      whatToExpect: e.what_to_expect ?? "",
+      whoFor: e.who_for ?? "",
+      priceRupees: e.price_paise ? String(e.price_paise / 100) : "",
+      upiId: pay?.upi_id ?? "",
+      capacity: e.capacity ? String(e.capacity) : "",
+      approval: e.approval !== "auto",
+      customQuestion: e.custom_question ?? "",
+      posterColor: (e.poster_color ?? "lilac") as PosterColor,
+      coverPath: e.cover_path,
+      photoPaths: photos,
+    },
+  };
+}
+
+export interface DashboardEvent {
+  id: string;
+  code: string;
+  title: string;
+  status: "draft" | "published" | "cancelled";
+  startsAt: string | null;
+  posterColor: PosterColor;
+  coverUrl: string | null;
+  pricePaise: number;
+  capacity: number | null;
+  waiting: number;
+  going: number;
+}
+
+/** The host's events: upcoming and drafts first (soonest first), then past (latest first). */
+export async function loadDashboard(client: SupabaseClient, userId: string): Promise<DashboardEvent[]> {
+  const communities = await hostCommunityIds(client, userId);
+  if (communities.length === 0) return [];
+  const { data: events } = await client
+    .from("events")
+    .select("id, code, title, status, starts_at, poster_color, cover_path, price_paise, capacity")
+    .in("community_id", communities);
+  const ids = (events ?? []).map((e) => e.id as string);
+  const { data: reqs } = ids.length ? await client.from("requests").select("event_id, status").in("event_id", ids) : { data: [] };
+  const now = Date.now();
+  const rows: DashboardEvent[] = (events ?? []).map((e) => ({
+    id: e.id,
+    code: e.code,
+    title: e.title,
+    status: e.status,
+    startsAt: e.starts_at,
+    posterColor: (e.poster_color ?? "lilac") as PosterColor,
+    coverUrl: e.cover_path ? eventPhotoUrl(e.cover_path) : null,
+    pricePaise: e.price_paise,
+    capacity: e.capacity,
+    waiting: (reqs ?? []).filter((r) => r.event_id === e.id && r.status === "requested").length,
+    going: (reqs ?? []).filter((r) => r.event_id === e.id && r.status === "in").length,
+  }));
+  const isPast = (r: DashboardEvent) => r.status !== "draft" && r.startsAt !== null && Date.parse(r.startsAt) < now;
+  const time = (r: DashboardEvent) => (r.startsAt ? Date.parse(r.startsAt) : Number.MAX_SAFE_INTEGER);
+  return [
+    ...rows.filter((r) => !isPast(r)).sort((a, b) => time(a) - time(b)),
+    ...rows.filter(isPast).sort((a, b) => time(b) - time(a)),
+  ];
+}
+
+export interface RequestRow {
+  id: string;
+  name: string;
+  photoUrl: string | null;
+  answer: string | null;
+  amountPaise: number | null;
+  reference: string | null;
+  createdAt: string;
+}
+
+/** Waiting requests (newest first) and the going list, with photo, first name and payment. */
+export async function loadRequests(client: SupabaseClient, eventId: string): Promise<{ waiting: RequestRow[]; going: RequestRow[] }> {
+  const { data: reqs } = await client
+    .from("requests")
+    .select("id, user_id, status, answer, created_at")
+    .eq("event_id", eventId)
+    .in("status", ["requested", "in"])
+    .order("created_at", { ascending: false });
+  const list = reqs ?? [];
+  if (list.length === 0) return { waiting: [], going: [] };
+  const [{ data: profiles }, { data: payments }] = await Promise.all([
+    client.from("profiles").select("user_id, name, photo_path").in("user_id", list.map((r) => r.user_id)),
+    client.from("payments").select("request_id, amount_paise, upi_reference").in("request_id", list.map((r) => r.id)),
+  ]);
+  const signed = new Map<string, string>();
+  const paths = (profiles ?? []).map((p) => p.photo_path).filter(Boolean) as string[];
+  if (paths.length) {
+    const { data } = await client.storage.from("avatars").createSignedUrls(paths, 3600);
+    (data ?? []).forEach((d) => d.path && d.signedUrl && signed.set(d.path, d.signedUrl));
+  }
+  const rows = list.map((r) => {
+    const p = (profiles ?? []).find((x) => x.user_id === r.user_id);
+    const pay = (payments ?? []).find((x) => x.request_id === r.id);
+    return {
+      status: r.status as string,
+      row: {
+        id: r.id as string,
+        name: (p?.name as string | null) ?? "Someone",
+        photoUrl: p?.photo_path ? signed.get(p.photo_path) ?? null : null,
+        answer: (r.answer as string | null) ?? null,
+        amountPaise: (pay?.amount_paise as number | undefined) ?? null,
+        reference: (pay?.upi_reference as string | null) ?? null,
+        createdAt: r.created_at as string,
+      },
+    };
+  });
+  return {
+    waiting: rows.filter((r) => r.status === "requested").map((r) => r.row),
+    going: rows.filter((r) => r.status === "in").map((r) => r.row),
+  };
+}

@@ -4,7 +4,7 @@ create extension if not exists pgtap with schema extensions;
 select no_plan();
 
 select tables_are('public', array[
-  'profiles', 'member_contacts', 'communities', 'community_members', 'events', 'event_private',
+  'profiles', 'member_contacts', 'communities', 'community_members', 'events', 'event_private', 'event_payment_details',
   'requests', 'payments', 'check_ins', 'waves', 'connections', 'messages', 'feedback',
   'notification_outbox', 'blocks', 'reports', 'analytics_events'
 ], 'exactly the pilot tables (no P1 payment_alerts or inbox_connections)');
@@ -45,7 +45,8 @@ select ok(not exists (select 1 from pg_namespace where nspname = 'private' and n
 select set_eq(
   $$select unnest(regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g')) from pg_constraint c where c.conrelid = 'public.analytics_events'::regclass and c.contype = 'c' and pg_get_constraintdef(c.oid) like '%name%'$$,
   array['page_viewed', 'tab_switched', 'sign_in_link_requested', 'sign_in_google_started', 'signed_in', 'signed_out',
-    'adult_confirmed', 'adult_declined', 'profile_completed', 'profile_updated', 'photo_uploaded'],
+    'adult_confirmed', 'adult_declined', 'profile_completed', 'profile_updated', 'photo_uploaded',
+    'event_draft_saved', 'event_published', 'event_updated', 'event_preview_viewed', 'share_link_copied', 'event_page_viewed'],
   'analytics names are an allow-list in the database');
 
 select * from finish();
