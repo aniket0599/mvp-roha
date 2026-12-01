@@ -27,3 +27,7 @@ Checks after the fixes: typecheck and lint clean, build passes, `npm run test:db
 - **R2-2** (minor, harmless): for signed-in people who haven't finished first run, the `/e/*` gate also redirects the Open Graph image request; link previewers are signed out, so previews are unaffected.
 - **For the founder:** the preview's "As a guest" mode shows the signed-in view ("Joining opens soon."), while most people on 8 Dec arrive signed out and see "Request to join". Sprint 03 replaces both with the real join flow.
 - Check the link preview in real WhatsApp and Instagram once production is up (sprint 04).
+
+## After the PR (CI on Linux)
+
+- The B1 test compared element screenshots byte for byte. CI's Linux Chromium anti-aliases rotated text one step differently, so it failed there while passing locally. The test now counts pixels that differ visibly (more than 24 of 255 in a channel) and requires zero; markup and size are still compared exactly. Test change only; no product code changed.

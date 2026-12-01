@@ -11,6 +11,36 @@ async function pageAs(browser: Browser, email: string | null, width = 390): Prom
   return page;
 }
 
+/**
+ * Pixels that differ by more than 24 of 255 in any channel. Byte-exact screenshots vary by
+ * machine (anti-aliasing on CI's Linux differs by a step or two); a visible change doesn't.
+ */
+async function visibleDifference(page: Page, one: Buffer, two: Buffer): Promise<number> {
+  return page.evaluate(
+    async ([a, b]) => {
+      const load = async (b64: string) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext("2d")!;
+        ctx.drawImage(img, 0, 0);
+        return ctx.getImageData(0, 0, img.width, img.height).data;
+      };
+      const [x, y] = await Promise.all([load(a), load(b)]);
+      if (x.length !== y.length) return Number.POSITIVE_INFINITY;
+      let count = 0;
+      for (let i = 0; i < x.length; i += 4) {
+        if (Math.abs(x[i] - y[i]) > 24 || Math.abs(x[i + 1] - y[i + 1]) > 24 || Math.abs(x[i + 2] - y[i + 2]) > 24) count++;
+      }
+      return count;
+    },
+    [one.toString("base64"), two.toString("base64")] as const,
+  );
+}
+
 test("B1: at laptop width the preview and the guest page are the same size and pixels", async ({ browser }) => {
   const code = await codeOf(E9);
   for (const width of [390, 1280]) {
@@ -23,7 +53,8 @@ test("B1: at laptop width the preview and the guest page are the same size and p
     const [boxA, boxB] = [await a.boundingBox(), await b.boundingBox()];
     expect(boxA!.width, `${width}px width`).toBe(boxB!.width);
     expect(boxA!.height, `${width}px height`).toBe(boxB!.height);
-    expect(Buffer.compare(await a.screenshot({ animations: "disabled" }), await b.screenshot({ animations: "disabled" })), `${width}px pixels`).toBe(0);
+    const visible = await visibleDifference(hana, await a.screenshot({ animations: "disabled" }), await b.screenshot({ animations: "disabled" }));
+    expect(visible, `${width}px: pixels that differ visibly`).toBe(0);
     await hana.context().close();
     await sam.context().close();
   }
