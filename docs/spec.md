@@ -69,17 +69,17 @@ Not in the MVP: see `docs/parking-lot.md`.
 
 Decided 30 Nov 2026 (replaces the 23 Nov order "request → approved → pay → in"). **Order: pay → request with proof → host approves (= you're in) or declines (host refunds by hand).** No payment gateway; no money or bank data touches huco.
 
-- On a paid event, the member taps pay: a UPI link to the host's UPI ID with a unique amount (price plus unused paise, for example ₹800.17) and a note naming the member and event. On desktop, a QR; everywhere, "copy UPI ID and amount" as a fallback.
-- After paying, the member pastes the 12-digit UPI reference (UTR), optionally adds a screenshot, answers the host's custom question if there is one, and sends the request.
-- The host's dashboard shows each request with the exact amount and the reference. The host checks their UPI app and approves (the member is in) or declines (the host refunds by hand; huco shows the amount to refund).
-- The reference and screenshot are the member's claim, not proof: the host confirms against their own UPI app before approving. Unique amounts make that a glance.
+- On a paid event, the member taps pay: a UPI link to the host's UPI ID for the event's price (a flat amount, decided 2 Dec: no unique amounts) with a note naming the member and event. On desktop, a QR; everywhere, "copy UPI ID and amount" as a fallback.
+- After paying, the member gives proof: the 12-digit UPI reference (UTR) **or** a screenshot of the payment, or both (decided 2 Dec: either is enough). They answer the host's custom question if there is one, and send the request. Nothing is held or reserved before that, so nothing expires.
+- The host's dashboard shows each request with the amount, the reference and the screenshot. The host checks their UPI app and approves (the member is in) or, for a paid request, refunds by hand first and then declines (decided 2 Dec: Decline asks "Refunded ₹800 to Tara?" before it goes through).
+- The reference and screenshot are the member's claim, not proof: the host confirms against their own UPI app before approving.
 - Free events skip the payment step: request, then approve (or auto-approve when approval is off).
 - Risk to test before 8 Dec: some UPI apps decline links that pay a personal UPI ID with a preset amount. Test Google Pay, PhonePe and Paytm against each host's UPI ID; a business UPI ID usually avoids this.
 - Later (P1), automatic confirmation from the host's bank alerts, and Razorpay Route in stage 2.
 
 ### Notification emails
 
-Sent from hello@huco.space through Google Workspace SMTP (app password in `.env.local`, never committed). Until 6 Dec they go to the local mail catcher. Every email goes through `notification_outbox`.
+Sent from hello@huco.space through Google Workspace SMTP (app password in `.env.local`, never committed). Until 6 Dec they go to the local mail catcher. Every email goes through `notification_outbox`. The sender name is "huco"; the host's name is in the text ("Hana approved your request"). Subjects and bodies are templates with placeholders, editable by the founder without a deploy (decided 2 Dec).
 
 | Email | To | When |
 |---|---|---|
@@ -87,14 +87,14 @@ Sent from hello@huco.space through Google Workspace SMTP (app password in `.env.
 | Request received | Member | They send a request |
 | New request | Host | A member sends a request |
 | You're in | Member | Approved: venue, address, time, what to expect |
-| Declined | Member | Declined (paid events: the host will refund) |
+| Declined | Member | Declined (paid events: after the host has refunded) |
 | Reminder | Member | The day before the event |
 | Waves | Member | After the event: wave at the people you met |
 | Update from the host | Everyone going | The host sends an update |
 
 ## Flows
 
-**Member:** open the share link or the event list → sign in with Google → pick an event → (paid) pay the unique amount by UPI, paste the reference, optional screenshot → answer the host's question → request → email "request received" → host approves → email "you're in" with venue, address, time and what to expect; the guest list opens → reminder the day before → host taps them in at the door (show-ups and streak go up) → after the event, wave at checked-in attendees; mutual if both wave.
+**Member:** open the share link or the event list → sign in with Google → pick an event → (paid) pay the price by UPI, then paste the reference or add a screenshot → answer the host's question → request → email "request received" → host approves → email "you're in" with venue, address, time and what to expect; the guest list opens → reminder the day before → host taps them in at the door (show-ups and streak go up) → after the event, wave at checked-in attendees; mutual if both wave.
 
 **Host:** sign in with Google (the founder turns on `is_host`) → create the event (cover and photos, details, venue and address, price and UPI ID, capacity, approval on or off, one question) → check the poster preview → share the link → see requests with amount and reference → approve or decline (refund by hand) → send an update to everyone going → tap people in at the door → see who came.
 
@@ -118,7 +118,7 @@ Visible on every profile from day one. Earned only from verified check-ins.
 | communities | Created from a host's events; name, about, host |
 | events | Cover and up to 6 photos, title, date and time, venue name, description, what to expect, who it's for, capacity, approval on or off, price (0 = free), one custom question; address and host UPI ID kept private until you're in |
 | requests | Member, event, answer to the host's question, status (requested, in, declined; waitlisted and expired later), approved by (host or auto), approved at |
-| payments | Request, unique amount, UPI reference (12 digits) and optional screenshot from the member, status (claimed, confirmed, refund due), confirmed by (host; later, automatic) |
+| payments | Request, amount (the event's price), UPI reference (12 digits) and/or screenshot from the member, status (pending, paid, refunded), confirmed by (host; later, automatic) |
 | check_ins | Member, event, time, method (host tap for the pilot; QR later) |
 | waves | From, to, event; mutual when both exist |
 | messages | Host updates to everyone going; thank-yous and feedback answers later |
