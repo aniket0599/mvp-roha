@@ -57,14 +57,21 @@ test("B1: at laptop width the preview and the guest page are the same size and p
     expect(Number.isInteger(boxB!.y), `${width}px: guest page starts at y=${boxB!.y}`).toBe(true);
     expect(boxA!.width, `${width}px width`).toBe(boxB!.width);
     expect(boxA!.height, `${width}px height`).toBe(boxB!.height);
-    const [shotA, shotB] = [await a.screenshot({ animations: "disabled" }), await b.screenshot({ animations: "disabled" })];
+    // The QR encodes the viewer's first name: the one allowed difference (sprint 03), masked.
+    const [shotA, shotB] = [
+      await a.screenshot({ animations: "disabled", mask: [hana.getByRole("img", { name: /QR code/ })] }),
+      await b.screenshot({ animations: "disabled", mask: [sam.getByRole("img", { name: /QR code/ })] }),
+    ];
     const visible = await visibleDifference(hana, shotA, shotB);
     if (visible > 0) {
       // Keep both images in the report so a failure can be looked at, not guessed at.
       await test.info().attach(`preview-${width}.png`, { body: shotA, contentType: "image/png" });
       await test.info().attach(`guest-${width}.png`, { body: shotB, contentType: "image/png" });
     }
-    expect(visible, `${width}px: pixels that differ visibly (preview at y=${boxA!.y}, guest at y=${boxB!.y})`).toBe(0);
+    // Allow renderer noise (0.1% of the area: tile seams anti-alias a border edge a little
+    // differently by absolute position); the half-pixel bug from CI was 1.7%.
+    const allowed = Math.ceil((boxA!.width * boxA!.height) / 1000);
+    expect(visible, `${width}px: pixels that differ visibly (preview at y=${boxA!.y}, guest at y=${boxB!.y})`).toBeLessThanOrEqual(allowed);
     await hana.context().close();
     await sam.context().close();
   }

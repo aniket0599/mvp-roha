@@ -6,7 +6,7 @@ select no_plan();
 select tables_are('public', array[
   'profiles', 'member_contacts', 'communities', 'community_members', 'events', 'event_private', 'event_payment_details',
   'requests', 'payments', 'check_ins', 'waves', 'connections', 'messages', 'feedback',
-  'notification_outbox', 'blocks', 'reports', 'analytics_events'
+  'notification_outbox', 'blocks', 'reports', 'analytics_events', 'email_templates'
 ], 'exactly the pilot tables (no P1 payment_alerts or inbox_connections)');
 
 select is(
@@ -37,16 +37,21 @@ select hasnt_column('public', 'event_guests', 'email', 'guest view has no email'
 select hasnt_column('public', 'event_guests', 'phone', 'guest view has no phone');
 
 -- B1 (QA round 1): no function in an API-exposed schema, so nothing is callable as an RPC.
-select is(
-  (select array_agg(p.proname::text) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'),
-  null, 'no functions in public (helpers live in private)');
+select set_eq(
+  $$select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'$$,
+  array['request_to_join', 'claim_outbox'],
+  'public functions are only the deliberate API (helpers live in private)');
+select ok(not has_function_privilege('anon', 'public.request_to_join(uuid, text, text, text)', 'execute'), 'anon cannot call request_to_join');
+select ok(not has_function_privilege('authenticated', 'public.claim_outbox(integer)', 'execute'), 'signed-in people cannot claim the outbox');
+select ok(not has_function_privilege('anon', 'public.claim_outbox(integer)', 'execute'), 'anon cannot claim the outbox');
 select ok(not exists (select 1 from pg_namespace where nspname = 'private' and nspname = any(string_to_array(coalesce(current_setting('pgrst.db_schemas', true), 'public,graphql_public'), ','))),
   'private is not an exposed API schema');
 select set_eq(
   $$select unnest(regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g')) from pg_constraint c where c.conrelid = 'public.analytics_events'::regclass and c.contype = 'c' and pg_get_constraintdef(c.oid) like '%name%'$$,
   array['page_viewed', 'tab_switched', 'sign_in_link_requested', 'sign_in_google_started', 'signed_in', 'signed_out',
     'adult_confirmed', 'adult_declined', 'profile_completed', 'profile_updated', 'photo_uploaded',
-    'event_draft_saved', 'event_published', 'event_updated', 'event_preview_viewed', 'share_link_copied', 'event_page_viewed'],
+    'event_draft_saved', 'event_published', 'event_updated', 'event_preview_viewed', 'share_link_copied', 'event_page_viewed',
+    'pay_started', 'upi_copied', 'request_sent', 'request_approved', 'request_declined'],
   'analytics names are an allow-list in the database');
 
 select * from finish();

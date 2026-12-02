@@ -68,3 +68,41 @@ export async function codeOf(eventId: string): Promise<string> {
   const { data } = await admin().from("events").select("code").eq("id", eventId).single();
   return data!.code as string;
 }
+
+const HANA_ID = "00000000-0000-0000-0000-000000000001";
+const C1 = "c0000000-0000-0000-0000-000000000001";
+
+/** A fresh published event by Hana, so a test's joins don't disturb the seed or other tests. */
+export async function createEvent(opts: {
+  title: string;
+  pricePaise: number;
+  capacity?: number;
+  approval?: "host" | "auto";
+  question?: string | null;
+}): Promise<{ id: string; code: string }> {
+  const db = admin();
+  const id = crypto.randomUUID();
+  // Later than every seeded event, so test events never reorder the seeded list.
+  const startsAt = new Date(Date.now() + 20 * 86400000).toISOString();
+  const { error } = await db.from("events").insert({
+    id,
+    community_id: C1,
+    created_by: HANA_ID,
+    title: opts.title,
+    starts_at: startsAt,
+    area: "Sector 29",
+    capacity: opts.capacity ?? 15,
+    approval: opts.approval ?? "host",
+    price_paise: opts.pricePaise,
+    status: "draft",
+    hosted_by: "Hana",
+    what_to_expect: "Good food.",
+    custom_question: opts.question ?? null,
+  });
+  if (error) throw error;
+  await db.from("event_private").insert({ event_id: id, venue_name: `Venue ${opts.title}`, address: `Address ${opts.title}` });
+  if (opts.pricePaise > 0) await db.from("event_payment_details").insert({ event_id: id, upi_id: "hana.test@okaxis" });
+  const { error: pubError } = await db.from("events").update({ status: "published" }).eq("id", id);
+  if (pubError) throw pubError;
+  return { id, code: await codeOf(id) };
+}

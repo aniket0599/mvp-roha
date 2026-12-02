@@ -1,20 +1,96 @@
-import type { EventPageData } from "@/lib/events/types";
+import type { EventPageData, Guest } from "@/lib/events/types";
+import { rupees } from "@/lib/events/upi";
+import { Avatar } from "@/components/profile/Avatar";
+import { PayButtons } from "./PayButtons";
+import { RequestForm } from "./RequestForm";
 import { formatDay, formatTime } from "@/lib/events/time";
 import { Poster } from "./Poster";
 
-/** One join area per state; joining itself arrives in sprint 03. */
+function line(text: string) {
+  return <p className="text-[17px] font-semibold text-moon-muted">{text}</p>;
+}
+
+/** Who's going: faces first. Photos come through the stable avatar route. */
+function WhosGoing({ guests }: { guests: Guest[] }) {
+  if (guests.length <= 1) return line("You're the first one in.");
+  return (
+    <section aria-labelledby="whos-going" className="flex flex-col gap-4">
+      <h2 id="whos-going" className="display text-[36px] text-mint">
+        Who&apos;s going
+      </h2>
+      <ul className="flex flex-col gap-3">
+        {guests.map((g) => (
+          <li key={g.userId} className="flex min-w-0 items-center gap-4">
+            <Avatar name={g.name} url={g.photoUrl} size={56} />
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+              <p className="text-[17px] font-semibold text-moon">{g.name}</p>
+              {g.hook ? <p className="text-[15px] text-moon-muted">{g.hook}</p> : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** One join area per viewer state (sprint 03 contract table). */
 function Join({ event }: { event: EventPageData }) {
-  if (event.join === "in") {
-    return <p className="pill-button self-start bg-mint text-night">You&apos;re in</p>;
+  const j = event.join;
+  const host = event.hostedBy ?? "the host";
+  switch (j.kind) {
+    case "host":
+      return (
+        <a href={j.manageUrl} className="pill-button self-start border-2 border-moon-muted text-moon">
+          Manage event
+        </a>
+      );
+    case "in":
+      return (
+        <div className="flex flex-col gap-6">
+          {/* A sticker, not a button: nothing to tap here. */}
+          <p className="-rotate-3 self-start rounded-full bg-mint px-4 py-1.5 text-[17px] font-bold text-night">You&apos;re in</p>
+          <WhosGoing guests={j.guests} />
+        </div>
+      );
+    case "cohost":
+      return line("You co-host this event.");
+    case "requested":
+      return line(`Request sent. Waiting for ${host}.`);
+    case "declined":
+      return line(`${host} couldn't fit you in this time.`);
+    case "past":
+      return line("This event has happened.");
+    case "full":
+      return line("All spots are taken.");
+    case "signed-out":
+      return (
+        <a href={`/sign-in?next=${encodeURIComponent(`/e/${event.code}`)}`} className="pill-button w-full bg-sun text-ink-on-sun">
+          Request to join
+        </a>
+      );
+    case "free":
+      return <RequestForm eventId={event.id} paid={false} question={j.question} />;
+    case "pay":
+      return (
+        <section aria-labelledby="pay-heading" className="flex flex-col gap-5 rounded-[22px] bg-night-raised p-5">
+          <h2 id="pay-heading" className="display text-[64px] text-sun">
+            {rupees(j.pricePaise)}
+          </h2>
+          <p className="text-[17px] text-moon">Pay {host} by UPI, then send your request with the reference.</p>
+          <div className="hidden flex-col gap-2 md:flex">
+            <div
+              className="w-[180px] overflow-hidden rounded-[14px]"
+              role="img"
+              aria-label={`QR code to pay ${rupees(j.pricePaise)} by UPI`}
+              dangerouslySetInnerHTML={{ __html: j.qrSvg }}
+            />
+            <p className="text-[15px] font-semibold text-moon-muted">Scan with your phone&apos;s UPI app.</p>
+          </div>
+          <PayButtons link={j.link} upiId={j.upiId} amount={String(j.pricePaise / 100)} label="Pay in your UPI app" />
+          <RequestForm eventId={event.id} paid question={j.question} />
+        </section>
+      );
   }
-  if (event.join === "signed-out") {
-    return (
-      <a href={`/sign-in?next=${encodeURIComponent(`/e/${event.code}`)}`} className="pill-button w-full bg-sun text-ink-on-sun">
-        Request to join
-      </a>
-    );
-  }
-  return <p className="text-[17px] font-semibold text-moon-muted">Joining opens soon.</p>;
 }
 
 /**

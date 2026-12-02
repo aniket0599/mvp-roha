@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createSessionClient } from "@/lib/supabase/server";
 import { trackServer } from "@/lib/analytics/server";
+import { sendQueuedEmailsSoon } from "@/lib/email/outbox";
 import { safeNext } from "@/lib/routes";
 import { AVATARS } from "./server";
 import { isOwnPhotoPath, validateProfile, type ProfileErrors } from "./rules";
@@ -51,6 +52,8 @@ export async function saveProfile(_prev: SaveState, form: FormData): Promise<Sav
   await trackServer(supabase, user.id, firstTime ? "profile_completed" : "profile_updated");
   if (photoPath && photoPath !== before?.photo_path) await trackServer(supabase, user.id, "photo_uploaded");
 
+  // The database queued the welcome email when the profile became complete.
+  if (firstTime) sendQueuedEmailsSoon();
   revalidatePath("/you");
   redirect(mode === "edit" ? "/you" : safeNext(String(form.get("next") ?? "")));
 }

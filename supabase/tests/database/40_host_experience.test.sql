@@ -66,7 +66,7 @@ reset role;
 -- Per event: Ravi is in E1, so he reads E1's address but not E9's.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
 set local role authenticated;
-select set_eq('select event_id::text from public.event_private', array['e0000000-0000-0000-0000-000000000001'], 'Ravi: E1 only');
+select set_eq('select event_id::text from public.event_private', array['e0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000011'], 'Ravi: the events he is in (E1, E11), never E9');
 reset role;
 
 -- A state change applies at once.
@@ -164,12 +164,12 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 set local role authenticated;
 select lives_ok($$insert into public.communities (id, slug, name, owner_id) values ('c0000000-0000-0000-0000-000000000010', 'ira-nights', 'Ira''s nights', '00000000-0000-0000-0000-000000000010')$$, 'Ira creates her community');
 select lives_ok($$insert into public.community_members (community_id, user_id, role) values ('c0000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000010', 'host')$$, 'Ira joins it as host');
-select lives_ok($$insert into public.events (id, community_id, created_by, title, starts_at, area, hosted_by, capacity, price_paise) values ('e0000000-0000-0000-0000-000000000010', 'c0000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000010', 'Ira''s café night', now() + interval '5 days', 'Sector 44', 'Ira', 15, 80000)$$, 'Ira creates a draft');
-select lives_ok($$insert into public.event_private (event_id, venue_name, address) values ('e0000000-0000-0000-0000-000000000010', 'Blue Door', '1 Main Road')$$, 'Ira adds the venue');
-select throws_ok($$update public.events set status = 'published' where id = 'e0000000-0000-0000-0000-000000000010'$$, '23514', null, 'a paid event needs a UPI ID to publish');
-select lives_ok($$insert into public.event_payment_details (event_id, upi_id) values ('e0000000-0000-0000-0000-000000000010', 'ira@okaxis')$$, 'Ira adds her UPI ID');
-select lives_ok($$update public.events set status = 'published' where id = 'e0000000-0000-0000-0000-000000000010'$$, 'Ira publishes');
-select lives_ok($$update public.events set price_paise = 70000 where id = 'e0000000-0000-0000-0000-000000000010'$$, 'no requests yet: Ira can still change the price');
+select lives_ok($$insert into public.events (id, community_id, created_by, title, starts_at, area, hosted_by, capacity, price_paise) values ('e0000000-0000-0000-0000-000000000020', 'c0000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000010', 'Ira''s café night', now() + interval '5 days', 'Sector 44', 'Ira', 15, 80000)$$, 'Ira creates a draft');
+select lives_ok($$insert into public.event_private (event_id, venue_name, address) values ('e0000000-0000-0000-0000-000000000020', 'Blue Door', '1 Main Road')$$, 'Ira adds the venue');
+select throws_ok($$update public.events set status = 'published' where id = 'e0000000-0000-0000-0000-000000000020'$$, '23514', null, 'a paid event needs a UPI ID to publish');
+select lives_ok($$insert into public.event_payment_details (event_id, upi_id) values ('e0000000-0000-0000-0000-000000000020', 'ira@okaxis')$$, 'Ira adds her UPI ID');
+select lives_ok($$update public.events set status = 'published' where id = 'e0000000-0000-0000-0000-000000000020'$$, 'Ira publishes');
+select lives_ok($$update public.events set price_paise = 70000 where id = 'e0000000-0000-0000-0000-000000000020'$$, 'no requests yet: Ira can still change the price');
 select throws_ok($$insert into public.community_members (community_id, user_id, role) values ('c0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000010', 'host')$$, '42501', null, 'Ira cannot make herself host of Hana''s community');
 reset role;
 
@@ -177,9 +177,9 @@ reset role;
 insert into public.community_members (community_id, user_id, role) values ('c0000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000002', 'host');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 set local role authenticated;
-select lives_ok($$update public.events set title = 'Ira''s café night, again' where id = 'e0000000-0000-0000-0000-000000000010'$$, 'a second host edits the title');
-select throws_ok($$update public.events set price_paise = 60000 where id = 'e0000000-0000-0000-0000-000000000010'$$, '42501', null, 'but not the price');
-select throws_ok($$update public.event_payment_details set upi_id = 'omar@okaxis' where event_id = 'e0000000-0000-0000-0000-000000000010'$$, '42501', null, 'or the UPI ID');
+select lives_ok($$update public.events set title = 'Ira''s café night, again' where id = 'e0000000-0000-0000-0000-000000000020'$$, 'a second host edits the title');
+select throws_ok($$update public.events set price_paise = 60000 where id = 'e0000000-0000-0000-0000-000000000020'$$, '42501', null, 'but not the price');
+select throws_ok($$update public.event_payment_details set upi_id = 'omar@okaxis' where event_id = 'e0000000-0000-0000-0000-000000000020'$$, '42501', null, 'or the UPI ID');
 reset role;
 
 -- ── Photos: only the event's host writes (criteria 5 and 8) ──

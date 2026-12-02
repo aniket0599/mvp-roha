@@ -17,12 +17,17 @@ export const ANALYTICS_EVENTS = [
   "event_preview_viewed",
   "share_link_copied",
   "event_page_viewed",
+  "pay_started",
+  "upi_copied",
+  "request_sent",
+  "request_approved",
+  "request_declined",
 ] as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];
 
-/** Small, flat, string-only properties. No personal data. */
-export type AnalyticsProps = Record<string, string>;
+/** Small, flat properties: ids, fixed words and booleans. No personal data. */
+export type AnalyticsProps = Record<string, string | boolean>;
 
 export interface AnalyticsEvent {
   name: AnalyticsEventName;
@@ -60,7 +65,12 @@ export function parseAnalyticsBody(raw: string): { name: AnalyticsEventName; pro
     const entries = Object.entries(props);
     if (entries.length > MAX_PROPS) return null;
     for (const [key, value] of entries) {
-      if (!/^[a-z_]{1,40}$/.test(key) || typeof value !== "string" || value.length > MAX_PROP_LENGTH) return null;
+      if (!/^[a-z_]{1,40}$/.test(key)) return null;
+      if (typeof value === "boolean") {
+        clean[key] = value;
+        continue;
+      }
+      if (typeof value !== "string" || value.length > MAX_PROP_LENGTH) return null;
       clean[key] = value;
     }
   }

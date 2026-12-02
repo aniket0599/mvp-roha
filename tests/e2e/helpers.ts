@@ -52,3 +52,24 @@ export async function signUp(page: Page, email: string, name: string, next = "/e
 export function uniqueEmail(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@huco.test`;
 }
+
+type MailpitMessage = { ID: string; Subject: string; From: { Name: string; Address: string } };
+
+/** Waits for an email to `to` whose subject contains `subject`; returns its text and HTML. */
+export async function waitForEmail(to: string, subject: string): Promise<{ subject: string; from: string; text: string; html: string }> {
+  let found: MailpitMessage | null = null;
+  await expect
+    .poll(
+      async () => {
+        const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}&limit=50`);
+        const { messages } = (await res.json()) as { messages: MailpitMessage[] };
+        found = messages.find((m) => m.Subject.includes(subject)) ?? null;
+        return Boolean(found);
+      },
+      { timeout: 20_000, message: `email "${subject}" to ${to}` },
+    )
+    .toBe(true);
+  const m = found as unknown as MailpitMessage;
+  const full = (await (await fetch(`${MAILPIT}/api/v1/message/${m.ID}`)).json()) as { Text: string; HTML: string };
+  return { subject: m.Subject, from: `${m.From.Name} <${m.From.Address}>`, text: full.Text, html: full.HTML };
+}

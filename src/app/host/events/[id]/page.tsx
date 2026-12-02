@@ -6,19 +6,20 @@ import { formatDay, formatTime } from "@/lib/events/time";
 import { siteUrl } from "@/lib/site";
 import { Avatar } from "@/components/profile/Avatar";
 import { ShareButtons } from "@/components/event/ShareButtons";
+import { RequestActions } from "@/components/event/RequestActions";
+import { ScreenshotButton } from "@/components/event/ScreenshotButton";
+import { rupees } from "@/lib/events/upi";
 
 export const metadata = { title: "Event · huco" };
 export const dynamic = "force-dynamic";
 
-const rupees = (paise: number) =>
-  `₹${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-function Person({ row, detail }: { row: RequestRow; detail: boolean }) {
+function Person({ row, detail, actions }: { row: RequestRow; detail: boolean; actions?: React.ReactNode }) {
   return (
     <li className="flex gap-4 rounded-[22px] bg-night-raised p-4">
       <Avatar name={row.name} url={row.photoUrl} size={56} />
       <div className="min-w-0 flex-1">
         <p className="text-[17px] font-semibold text-moon">{row.name}</p>
+        {row.hook ? <p className="break-words text-[15px] text-moon-muted">{row.hook}</p> : null}
         {detail && row.answer ? <p className="mt-1 break-words text-[15px] text-moon-muted">{row.answer}</p> : null}
         {detail && row.amountPaise !== null ? (
           <p className="mt-2 text-[15px] font-semibold text-moon">
@@ -26,14 +27,27 @@ function Person({ row, detail }: { row: RequestRow; detail: boolean }) {
             {row.reference ? <span className="ml-3 tabular-nums text-moon-muted">UPI ref {row.reference}</span> : null}
           </p>
         ) : null}
+        {detail && row.screenshotUrl ? <ScreenshotButton url={row.screenshotUrl} name={row.name} /> : null}
+        {actions ? <div className="mt-3">{actions}</div> : null}
       </div>
     </li>
   );
 }
 
 export default async function HostEventPage({ params }: { params: { id: string } }) {
-  const { event } = await requireHostEvent(params.id);
-  const { waiting, going } = await loadRequests(createSessionClient(), event.id);
+  const { event, userId } = await requireHostEvent(params.id);
+  const client = createSessionClient();
+  const { waiting, going } = await loadRequests(client, event.id);
+  // Only a host (is_host, role host) decides; cohosts are paused (sprint 02 decision 4).
+  const { data: role } = await client
+    .from("community_members")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("role", "host")
+    .limit(1);
+  const canDecide = (role ?? []).length > 0;
+  const capacity = event.input.capacity ? Number(event.input.capacity) : null;
+  const full = capacity !== null && going.length >= capacity;
   const startsAt = event.input.date ? new Date(`${event.input.date}T${event.input.time}:00+05:30`).toISOString() : null;
 
   return (
@@ -69,7 +83,21 @@ export default async function HostEventPage({ params }: { params: { id: string }
         ) : (
           <ul className="flex flex-col gap-3">
             {waiting.map((r) => (
-              <Person key={r.id} row={r} detail />
+              <Person
+                key={r.id}
+                row={r}
+                detail
+                actions={
+                  canDecide ? (
+                    <RequestActions
+                      requestId={r.id}
+                      name={r.name}
+                      refund={r.amountPaise ? rupees(r.amountPaise) : null}
+                      full={full}
+                    />
+                  ) : null
+                }
+              />
             ))}
           </ul>
         )}

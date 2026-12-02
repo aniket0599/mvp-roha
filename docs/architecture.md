@@ -103,6 +103,13 @@ The first live event is on 12 Dec: a paid group of 10–15 people in a café, ho
 - For this paid event, the attendee pays first and pastes the proof; one host approval lets them in. This replaces approve-then-pay for now.
 - Profiles are visible to each other only once both people are in the same event.
 
+**Decisions (2 Dec):**
+
+- No unique amounts: every guest pays the event's price. The database rule "unique pending amounts per event" is dropped. Proof is the UPI reference or a screenshot (either is enough); the host matches it against her UPI app.
+- Nothing is reserved when a guest opens Pay, so nothing is held or expires; the request is created only when the guest sends it with proof.
+- For a paid request, the host refunds by hand first, then declines; Decline asks her to confirm the refund.
+- Emails come from "huco" with the host's name in the text; subjects and bodies are templates the founder can edit without a deploy.
+
 **Moved after 12 Dec:** QR pass and scanner, home-screen install prompt, host thank-you and feedback, communities, host stats, waitlist automation, payment nudges, email sign-in links, WhatsApp messages.
 
 **If behind on 8 Dec:** waves ship on 13 Dec and open the day after the event; check-in falls back to the founder marking names in the host page. The 8 Dec link date does not move.
