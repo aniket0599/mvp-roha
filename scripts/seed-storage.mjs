@@ -37,3 +37,18 @@ const { error: e3Error } = await admin
 if (e3Error) throw e3Error;
 console.log("Seeded event-photos for E3");
 
+// E9: Ravi's payment proof is a screenshot (sprint 03).
+const RAVI = "00000000-0000-0000-0000-000000000004";
+const E9 = "e0000000-0000-0000-0000-000000000009";
+const proof = `${E9}/${RAVI}/seed-proof.jpg`;
+const { error: proofError } = await admin.storage
+  .from("payment-proofs")
+  .upload(proof, readFileSync("supabase/seed-assets/proof.jpg"), { contentType: "image/jpeg", upsert: true });
+if (proofError) throw proofError;
+const { error: payError } = await admin
+  .from("payments")
+  .update({ screenshot_path: proof })
+  .eq("request_id", "a0000000-0000-0000-0000-000000000094");
+if (payError) throw payError;
+console.log("Seeded payment-proofs for Ravi on E9");
+

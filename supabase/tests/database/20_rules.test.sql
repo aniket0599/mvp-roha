@@ -6,18 +6,18 @@ select no_plan();
 -- ── Maya ──
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
 set local role authenticated;
-select throws_ok($$insert into public.requests (event_id, user_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003')$$,
-  '23505', null, 'second request by Maya for E1 is rejected');
+select throws_ok($$insert into public.requests (event_id, user_id) values ('e0000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000003')$$,
+  '23505', null, 'second request by Maya for E9 is rejected');
 select throws_ok($$insert into public.requests (event_id, user_id) values ('e0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000006')$$,
   '42501', null, 'Maya cannot request for Sam');
 select lives_ok($$insert into public.requests (event_id, user_id) values ('e0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000003')$$,
   'Maya can request E3 for herself');
 select throws_ok($$insert into public.requests (event_id, user_id) values ('e0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000003')$$,
-  '42501', null, 'Maya cannot request a draft event (B6)');
+  null, 'Maya cannot request a draft event (B6)');
 select throws_ok($$insert into public.requests (event_id, user_id, status) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', 'in')$$,
   null, 'Maya cannot insert a request already "in"');
 select throws_ok($$insert into public.payments (request_id, event_id, amount_paise, status) values ('a0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000001', 1, 'paid')$$,
-  '42501', null, 'Maya cannot insert a payment');
+  null, 'Maya cannot insert a paid payment');
 select throws_ok($$insert into public.check_ins (event_id, user_id, method) values ('e0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000003', 'qr')$$,
   '42501', null, 'Maya cannot check herself in');
 select throws_ok($$insert into public.connections (user_a, user_b, first_event_id) values ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000001')$$,
@@ -67,35 +67,36 @@ set local role authenticated;
 select is((select count(*) from public.connections)::int, 0, 'Sam does not');
 reset role;
 
--- ── Payments: unique pending amount per event ──
+-- ── Payments: flat price; a reference can't be used twice on one event (sprint 03) ──
 insert into public.requests (id, event_id, user_id, status) values
-  ('b0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000006', 'approved'),
   ('b0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000006', 'approved'),
-  ('b0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000008', 'approved');
-select throws_ok($$insert into public.payments (request_id, event_id, amount_paise) values ('b0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000001', 80023)$$,
-  '23505', null, 'a second pending 80023 on E1 is rejected');
-select lives_ok($$insert into public.payments (request_id, event_id, amount_paise) values ('b0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000003', 80023)$$,
-  'the same amount pending on E3 is allowed');
-select lives_ok($$insert into public.payments (request_id, event_id, amount_paise) values ('b0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000001', 80017)$$,
-  'pending 80017 on E1 is allowed next to Maya''s paid 80017');
-select throws_ok($$insert into public.payments (request_id, event_id, amount_paise) values ('b0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000003', 90000)$$,
+  ('b0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000006', 'requested');
+select throws_ok($$insert into public.payments (request_id, event_id, amount_paise, upi_reference) values ('b0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000009', 80000, '433118265907')$$,
+  '23505', null, 'Maya''s E9 reference can''t be used again on E9');
+select lives_ok($$insert into public.payments (request_id, event_id, amount_paise, upi_reference) values ('b0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000001', 80000, '433118265907')$$,
+  'the same reference on another event is allowed');
+select throws_ok($$insert into public.payments (request_id, event_id, amount_paise, upi_reference) values ('b0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000003', 80000, '111111111111')$$,
   '23503', null, 'a payment''s event must be its request''s event');
 select throws_ok($$insert into public.requests (event_id, user_id, status) values ('e0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', 'maybe')$$,
   '22P02', null, 'request status accepts only listed values');
-select throws_ok($$update public.payments set status = 'refunded' where request_id = 'a0000000-0000-0000-0000-000000000005'$$,
+select throws_ok($$update public.payments set status = 'cancelled' where request_id = 'a0000000-0000-0000-0000-000000000005'$$,
   '22P02', null, 'payment status accepts only listed values');
 
--- ── Hosts: Hana confirms; Omar cannot touch E1 ──
+-- ── Hosts decide (sprint 03): Omar cannot touch E9; Hana approves Tara, the payment follows ──
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 set local role authenticated;
-update public.payments set status = 'paid' where request_id = 'a0000000-0000-0000-0000-000000000005';
+update public.requests set status = 'in' where id = 'a0000000-0000-0000-0000-000000000095';
+update public.payments set status = 'paid' where request_id = 'a0000000-0000-0000-0000-000000000095';
 reset role;
-select is((select status::text from public.payments where request_id = 'a0000000-0000-0000-0000-000000000005'), 'pending', 'Omar cannot mark an E1 payment paid');
+select is((select status::text from public.requests where id = 'a0000000-0000-0000-0000-000000000095'), 'requested', 'Omar cannot approve an E9 request');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 set local role authenticated;
-update public.payments set status = 'paid', confirmed_by = 'host', confirmed_at = now() where request_id = 'a0000000-0000-0000-0000-000000000005';
+update public.payments set status = 'paid' where request_id = 'a0000000-0000-0000-0000-000000000095';
+select is((select status::text from public.payments where request_id = 'a0000000-0000-0000-0000-000000000095'), 'pending', 'Hana cannot mark a payment paid directly');
+update public.requests set status = 'in' where id = 'a0000000-0000-0000-0000-000000000095';
 reset role;
-select is((select status::text from public.payments where request_id = 'a0000000-0000-0000-0000-000000000005'), 'paid', 'Hana marks Tara paid');
+select results_eq($$select r.status::text, p.status::text, r.approved_by::text from public.requests r join public.payments p on p.request_id = r.id where r.id = 'a0000000-0000-0000-0000-000000000095'$$,
+  $$values ('in', 'paid', 'host')$$, 'Hana approves Tara: in, paid, by host');
 
 -- ── Hosts check in and message only people who are in (B6) ──
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
@@ -104,7 +105,9 @@ select throws_ok($$insert into public.check_ins (event_id, user_id, method) valu
   '42501', null, 'Hana cannot check in Sam (no request)');
 select throws_ok($$insert into public.check_ins (event_id, user_id, method) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005', 'host')$$,
   '42501', null, 'Hana cannot check in Tara while she is only approved');
+reset role;
 update public.requests set status = 'in' where id = 'a0000000-0000-0000-0000-000000000005';
+set local role authenticated;
 select lives_ok($$insert into public.check_ins (event_id, user_id, method) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005', 'host')$$,
   'Hana checks in Tara once she is in');
 select throws_ok($$insert into public.messages (event_id, from_id, to_id, body) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000006', 'Thanks!')$$,

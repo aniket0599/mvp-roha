@@ -146,6 +146,7 @@ export function EventForm({ initial, status, priceLocked, photoBase, initialUrls
   });
 
   const busy = pending !== null || uploading;
+  const paid = /^\d+$/.test(v.priceRupees.trim()) && Number(v.priceRupees.trim()) > 0;
   const isPublished = status === "published";
   const coverUrl = v.coverPath ? previews.current.get(v.coverPath) ?? urlFor(photoBase, v.coverPath) : null;
 
@@ -326,10 +327,24 @@ export function EventForm({ initial, status, priceLocked, photoBase, initialUrls
         {err("capacity")}
       </div>
 
-      <label className="flex min-h-[44px] cursor-pointer items-center gap-4">
-        <input type="checkbox" checked={v.approval} onChange={(e) => set("approval", e.target.checked)} className="focus-ring h-6 w-6 accent-sun" />
-        <span className="text-[17px] text-moon">I approve each request</span>
-      </label>
+      <div className="flex flex-col gap-1">
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-4">
+          <input
+            type="checkbox"
+            checked={v.approval || paid}
+            disabled={paid}
+            aria-describedby={paid ? "approval-paid" : undefined}
+            onChange={(e) => set("approval", e.target.checked)}
+            className="focus-ring h-6 w-6 accent-sun"
+          />
+          <span className="text-[17px] text-moon">I approve each request</span>
+        </label>
+        {paid ? (
+          <p id="approval-paid" className="text-[15px] font-medium text-moon-muted">
+            Paid events always need your approval, so you can check each payment.
+          </p>
+        ) : null}
+      </div>
 
       <div className="flex flex-col gap-2">
         <label htmlFor="customQuestion" className={labelClass}>One question for guests (optional)</label>

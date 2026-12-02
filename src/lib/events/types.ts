@@ -1,7 +1,25 @@
 export type PosterColor = "lilac" | "mint" | "sun";
 
-/** How the viewer is asked to join. Decides the join button only. */
-export type JoinState = "signed-out" | "signed-in" | "in";
+export interface Guest {
+  userId: string;
+  name: string;
+  hook: string | null;
+  /** A stable URL (the avatar route), so the page's markup is the same for every viewer. */
+  photoUrl: string | null;
+}
+
+/** The join area, one state per viewer; the first matching state wins (sprint 03 contract). */
+export type JoinState =
+  | { kind: "host"; manageUrl: string }
+  | { kind: "cohost" }
+  | { kind: "in"; guests: Guest[] }
+  | { kind: "requested" }
+  | { kind: "declined" }
+  | { kind: "past" }
+  | { kind: "full" }
+  | { kind: "signed-out" }
+  | { kind: "pay"; upiId: string; pricePaise: number; link: string; qrSvg: string; question: string | null }
+  | { kind: "free"; question: string | null };
 
 /** Everything the guest page shows. Venue name and address only when the viewer may read them. */
 export interface EventPageData {

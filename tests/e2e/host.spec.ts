@@ -25,6 +25,15 @@ async function htmlAndRsc(page: Page, path: string): Promise<string> {
   return html + rsc;
 }
 
+/**
+ * The one difference the sprint 03 contract allows between the host's preview and a guest's
+ * view: the guest's first name in the UPI note (`tn=`), and so the QR code that encodes it.
+ */
+const normalise = (html: string) =>
+  html
+    .replace(/tn=[^"&]*/g, "tn=NOTE")
+    .replace(/(aria-label="QR code to pay[^"]*"[^>]*>)<svg[\s\S]*?<\/svg>/g, "$1<svg>QR</svg>");
+
 test("preview equals the guest page, in both modes (criterion 9)", async ({ browser }) => {
   const code = await codeOf(E9);
   const hana = await pageAs(browser, "hana@huco.test");
@@ -35,8 +44,8 @@ test("preview equals the guest page, in both modes (criterion 9)", async ({ brow
     for (const p of [hana, sam, maya]) await p.setViewportSize({ width, height: 900 });
     await hana.goto(`/host/events/${E9}/preview?as=guest`);
     await sam.goto(`/e/${code}`);
-    const asGuest = await hana.getByTestId("event-page").evaluate((el) => el.outerHTML);
-    expect(await sam.getByTestId("event-page").evaluate((el) => el.outerHTML)).toBe(asGuest);
+    const asGuest = normalise(await hana.getByTestId("event-page").evaluate((el) => el.outerHTML));
+    expect(normalise(await sam.getByTestId("event-page").evaluate((el) => el.outerHTML))).toBe(asGuest);
 
     await hana.goto(`/host/events/${E9}/preview?as=in`);
     await maya.goto(`/e/${code}`);
@@ -50,13 +59,16 @@ test("preview equals the guest page, in both modes (criterion 9)", async ({ brow
 
 test("E9's venue name, address and UPI ID never reach people who aren't in (criteria 13, 15)", async ({ browser }) => {
   const code = await codeOf(E9);
-  const leaks = (text: string) => ["Kettle", E9_ADDRESS, E9_UPI].filter((s) => text.includes(s));
+  // Signed-in guests see the UPI ID in the Pay area (founder decision, sprint 02);
+  // the venue name and address never reach anyone who isn't in; anon never sees the UPI ID.
+  const leaks = (text: string, signedIn: boolean) =>
+    ["Kettle", E9_ADDRESS, ...(signedIn ? [] : [E9_UPI, "upi://"])].filter((s) => text.includes(s));
 
   for (const who of [null, "nia@huco.test", "sam@huco.test", "tara@huco.test", "ravi@huco.test", "ben@huco.test", "omar@huco.test"]) {
     const page = await pageAs(browser, who);
     const surfaces = await htmlAndRsc(page, `/e/${code}`);
-    expect(leaks(surfaces), `${who ?? "anon"} on /e`).toEqual([]);
-    if (who) expect(leaks(await htmlAndRsc(page, "/events")), `${who} on /events`).toEqual([]);
+    expect(leaks(surfaces, Boolean(who)), `${who ?? "anon"} on /e`).toEqual([]);
+    if (who) expect(leaks(await htmlAndRsc(page, "/events"), false), `${who} on /events`).toEqual([]);
     const og = await page.request.get(`/e/${code}/opengraph-image`);
     expect(og.status()).toBe(200);
     await page.context().close();
@@ -64,12 +76,12 @@ test("E9's venue name, address and UPI ID never reach people who aren't in (crit
 
   const hana = await pageAs(browser, "hana@huco.test");
   const preview = await htmlAndRsc(hana, `/host/events/${E9}/preview?as=guest`);
-  expect(leaks(preview), "Hana's guest preview").toEqual([]);
+  expect(leaks(preview, true), "Hana's guest preview").toEqual([]);
 
   const maya = await pageAs(browser, "maya@huco.test");
   const mayaView = await htmlAndRsc(maya, `/e/${code}`);
   expect(mayaView).toContain(E9_ADDRESS);
-  expect(mayaView).not.toContain(E9_UPI);
+  expect(mayaView).not.toContain(E9_UPI); // she's in: no Pay area
   expect((await maya.request.get(`/e/${code}`)).headers()["cache-control"]).toMatch(/private|no-store/);
 });
 
@@ -132,11 +144,12 @@ test("dashboard: requests with amount and reference, newest first; going (criter
   const requests = hana.getByRole("region", { name: /Requests/ }).getByRole("listitem");
   await expect(requests).toHaveCount(2);
   await expect(requests.nth(0)).toContainText("Ravi");
-  await expect(requests.nth(0)).toContainText("₹800.31");
-  await expect(requests.nth(0)).toContainText("433121098354");
+  // Flat price (sprint 03): ₹800 each; Ravi's proof is a screenshot, Tara's a reference.
+  await expect(requests.nth(0)).toContainText("₹800");
+  await expect(requests.nth(0).getByRole("button", { name: "See Ravi's payment screenshot" })).toBeVisible();
   await expect(requests.nth(1)).toContainText("Tara");
   await expect(requests.nth(1)).toContainText("A big pot of rajma");
-  await expect(requests.nth(1)).toContainText("₹800.42");
+  await expect(requests.nth(1)).toContainText("433120771642");
   await expect(hana.getByRole("region", { name: /Going/ })).toContainText("Maya");
   expect(await hana.content()).not.toContain("@huco.test");
   await noSeriousAxe(hana);

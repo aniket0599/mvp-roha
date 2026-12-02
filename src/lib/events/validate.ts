@@ -140,7 +140,8 @@ export function validateEvent(input: EventInput, intent: "draft" | "publish", no
       pricePaise,
       upiId,
       capacity,
-      approval: input.approval ? "host" : "auto",
+      // Paid events always need the host's approval (founder decision, 2 Dec).
+      approval: pricePaise > 0 || input.approval ? "host" : "auto",
       customQuestion,
       posterColor: input.posterColor,
     },

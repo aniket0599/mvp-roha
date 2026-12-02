@@ -125,10 +125,13 @@ export async function loadDashboard(client: SupabaseClient, userId: string): Pro
 export interface RequestRow {
   id: string;
   name: string;
+  hook: string | null;
   photoUrl: string | null;
   answer: string | null;
   amountPaise: number | null;
   reference: string | null;
+  /** A signed URL (1 hour) to the payment screenshot, for the host only. */
+  screenshotUrl: string | null;
   createdAt: string;
 }
 
@@ -143,14 +146,20 @@ export async function loadRequests(client: SupabaseClient, eventId: string): Pro
   const list = reqs ?? [];
   if (list.length === 0) return { waiting: [], going: [] };
   const [{ data: profiles }, { data: payments }] = await Promise.all([
-    client.from("profiles").select("user_id, name, photo_path").in("user_id", list.map((r) => r.user_id)),
-    client.from("payments").select("request_id, amount_paise, upi_reference").in("request_id", list.map((r) => r.id)),
+    client.from("profiles").select("user_id, name, hook, photo_path").in("user_id", list.map((r) => r.user_id)),
+    client.from("payments").select("request_id, amount_paise, upi_reference, screenshot_path").in("request_id", list.map((r) => r.id)),
   ]);
   const signed = new Map<string, string>();
   const paths = (profiles ?? []).map((p) => p.photo_path).filter(Boolean) as string[];
   if (paths.length) {
     const { data } = await client.storage.from("avatars").createSignedUrls(paths, 3600);
     (data ?? []).forEach((d) => d.path && d.signedUrl && signed.set(d.path, d.signedUrl));
+  }
+  const shots = new Map<string, string>();
+  const shotPaths = (payments ?? []).map((p) => p.screenshot_path).filter(Boolean) as string[];
+  if (shotPaths.length) {
+    const { data } = await client.storage.from("payment-proofs").createSignedUrls(shotPaths, 3600);
+    (data ?? []).forEach((d) => d.path && d.signedUrl && shots.set(d.path, d.signedUrl));
   }
   const rows = list.map((r) => {
     const p = (profiles ?? []).find((x) => x.user_id === r.user_id);
@@ -160,10 +169,12 @@ export async function loadRequests(client: SupabaseClient, eventId: string): Pro
       row: {
         id: r.id as string,
         name: (p?.name as string | null) ?? "Someone",
+        hook: (p?.hook as string | null) ?? null,
         photoUrl: p?.photo_path ? signed.get(p.photo_path) ?? null : null,
         answer: (r.answer as string | null) ?? null,
         amountPaise: (pay?.amount_paise as number | undefined) ?? null,
         reference: (pay?.upi_reference as string | null) ?? null,
+        screenshotUrl: pay?.screenshot_path ? shots.get(pay.screenshot_path as string) ?? null : null,
         createdAt: r.created_at as string,
       },
     };

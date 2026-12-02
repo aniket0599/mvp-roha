@@ -15,7 +15,15 @@ export function PreviewFrame({ eventId, children }: { eventId: string; children:
     <div
       onClickCapture={(e) => {
         const target = e.target as HTMLElement;
-        if (target.closest("a, button")) e.preventDefault();
+        if (target.closest("a, button, label")) {
+          // Stop it here: no navigation, no copy, no upload, no request from the preview.
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
+      onSubmitCapture={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
       }}
     >
       {children}

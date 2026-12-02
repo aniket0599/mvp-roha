@@ -91,10 +91,10 @@ insert into public.requests (id, event_id, user_id, status, approved_by, approve
   ('a0000000-0000-0000-0000-000000000015', 'e0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000005', 'requested', null, null);
 
 insert into public.payments (request_id, event_id, amount_paise, status, confirmed_by, confirmed_at) values
-  ('a0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000001', 80017, 'paid', 'host', now() - interval '9 days'),
-  ('a0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000001', 80031, 'paid', 'host', now() - interval '9 days'),
-  ('a0000000-0000-0000-0000-000000000005', 'e0000000-0000-0000-0000-000000000001', 80023, 'pending', null, null),
-  ('a0000000-0000-0000-0000-000000000007', 'e0000000-0000-0000-0000-000000000001', 80041, 'paid', 'host', now() - interval '8 days');
+  ('a0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000001', 80000, 'paid', 'host', now() - interval '9 days'),
+  ('a0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000001', 80000, 'paid', 'host', now() - interval '9 days'),
+  ('a0000000-0000-0000-0000-000000000005', 'e0000000-0000-0000-0000-000000000001', 80000, 'pending', null, null),
+  ('a0000000-0000-0000-0000-000000000007', 'e0000000-0000-0000-0000-000000000001', 80000, 'paid', 'host', now() - interval '8 days');
 
 insert into public.check_ins (event_id, user_id, checked_in_at, method) values
   ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', now() - interval '3 days', 'qr'),
@@ -194,9 +194,9 @@ insert into public.requests (id, event_id, user_id, status, approved_by, approve
   ('a0000000-0000-0000-0000-000000000094', 'e0000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000004', 'requested', null, null, null, now() - interval '2 hours');
 
 insert into public.payments (request_id, event_id, amount_paise, status, confirmed_by, confirmed_at, upi_reference) values
-  ('a0000000-0000-0000-0000-000000000093', 'e0000000-0000-0000-0000-000000000009', 80017, 'paid', 'host', now() - interval '1 day', '433118265907'),
-  ('a0000000-0000-0000-0000-000000000095', 'e0000000-0000-0000-0000-000000000009', 80042, 'pending', null, null, '433120771642'),
-  ('a0000000-0000-0000-0000-000000000094', 'e0000000-0000-0000-0000-000000000009', 80031, 'pending', null, null, '433121098354');
+  ('a0000000-0000-0000-0000-000000000093', 'e0000000-0000-0000-0000-000000000009', 80000, 'paid', 'host', now() - interval '1 day', '433118265907'),
+  ('a0000000-0000-0000-0000-000000000095', 'e0000000-0000-0000-0000-000000000009', 80000, 'pending', null, null, '433120771642'),
+  ('a0000000-0000-0000-0000-000000000094', 'e0000000-0000-0000-0000-000000000009', 80000, 'pending', null, null, '433121098354');
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -211,3 +211,35 @@ values (gen_random_uuid(), '00000000-0000-0000-0000-000000000010', '00000000-000
   '{"sub":"00000000-0000-0000-0000-000000000010","email":"ira@huco.test","email_verified":true}', 'email', now(), now(), now());
 update public.profiles set name = 'Ira', hook = 'Hosts the best café nights in town', adult_confirmed_at = now(), is_host = true
 where user_id = '00000000-0000-0000-0000-000000000010';
+
+-- ─── Sprint 03 additions ──────────────────────────────────────────────────
+--   Flat price (2 Dec): every payment above is 80000. Ravi's E9 payment gets a screenshot
+--   from `npm run seed:storage`; Tara's has a reference only.
+--   E3 (Omar's free event) needs approval. E10: Hana's free event, approval off,
+--   capacity 3, Ben in. E11: Omar's free event, capacity 2, full (Ravi and Ben in).
+--   The outbox is emptied at the end: seeding sends no emails.
+
+update public.events set approval = 'host' where id = 'e0000000-0000-0000-0000-000000000003';
+update public.payments set upi_reference = null where request_id = 'a0000000-0000-0000-0000-000000000094';
+
+insert into public.events (
+  id, community_id, created_by, title, starts_at, area, capacity, approval, price_paise, status,
+  hosted_by, description, what_to_expect, who_for, poster_color
+) values
+  ('e0000000-0000-0000-0000-000000000010', 'c0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001',
+   'Sunday Walk', (date_trunc('day', now() at time zone 'Asia/Kolkata') + interval '5 days 7 hours') at time zone 'Asia/Kolkata',
+   'Leisure Valley', 3, 'auto', 0, 'published', 'Hana', 'An easy walk and chai after.', 'Five kilometres, slow pace.', 'Anyone.', 'mint'),
+  ('e0000000-0000-0000-0000-000000000011', 'c0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000002',
+   'Chess in the Park', (date_trunc('day', now() at time zone 'Asia/Kolkata') + interval '7 days 17 hours') at time zone 'Asia/Kolkata',
+   'Sector 15', 2, 'host', 0, 'published', 'Omar', 'Two boards, blitz rules.', 'Quick games.', 'Chess players.', 'lilac');
+
+insert into public.event_private (event_id, venue_name, address) values
+  ('e0000000-0000-0000-0000-000000000010', 'Leisure Valley gate 2', 'Leisure Valley Park, Sector 29'),
+  ('e0000000-0000-0000-0000-000000000011', 'Chess corner', 'Tau Devi Lal Park, Sector 15');
+
+insert into public.requests (id, event_id, user_id, status, approved_by, approved_at) values
+  ('a0000000-0000-0000-0000-000000000107', 'e0000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000007', 'in', 'auto', now() - interval '1 day'),
+  ('a0000000-0000-0000-0000-000000000114', 'e0000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000004', 'in', 'host', now() - interval '1 day'),
+  ('a0000000-0000-0000-0000-000000000117', 'e0000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000007', 'in', 'host', now() - interval '1 day');
+
+delete from public.notification_outbox;
