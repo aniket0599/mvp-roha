@@ -7,7 +7,7 @@ import { HOST_APPLY, WELCOME, isHostRoute, isMemberRoute, safeNext } from "@/lib
  * - signed out, member, host or welcome route → /sign-in?next=<path>
  * - signed in but not through first run (18+ and profile) → /welcome?next=<path>
  * - signed in, /host/* without profiles.is_host → /host/apply
- * Everything else (sign-in, auth callback, /api/events, manifest, sw.js, brand) is public.
+ * Everything else (home, privacy, terms, sign-in, auth callback, /api/events, manifest, sw.js, brand) is public.
  */
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });

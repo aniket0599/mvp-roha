@@ -48,3 +48,35 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Focus on the Lilac card: Deep lilac ring (6.3:1 on Lilac); the Sun ring is too faint there. */
+.legal-card a:focus-visible {
+  outline-color: #3b2a86;
+}
+
+/* Legal pages print on white, black text, no dark surfaces (the PDF a reviewer saves). */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .legal-doc,
+  .legal-doc * {
+    color: #000 !important;
+    background: transparent !important;
+    text-decoration-color: #000 !important;
+  }
+  .legal-doc .legal-card {
+    border: 1px solid #000;
+  }
+  .legal-doc li::marker {
+    color: #000 !important;
+  }
+  .legal-doc img {
+    filter: brightness(0);
+  }
+  .legal-doc h2 {
+    break-after: avoid;
+  }
+}

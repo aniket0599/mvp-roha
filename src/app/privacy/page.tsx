@@ -1,96 +1,260 @@
-import { LegalList, LegalPage, LegalPlaceholder, LegalSection } from "@/components/legal/LegalPage";
+import { LegalDocument, LegalList, TextLink, type LegalSectionDef } from "@/components/legal/LegalPage";
 
-export const metadata = { title: "Privacy · huco" };
+export const metadata = {
+  title: "Privacy · huco",
+  description: "What huco collects, who sees it, where it's stored and how to see, fix or delete your data.",
+};
+
+const EMAIL = <TextLink href="mailto:hello@huco.space">hello@huco.space</TextLink>;
+
+const summary = [
+  "We collect your name and email from Google, the profile you fill in, your event requests and the payment proof you give a host.",
+  "People at your events see your name, photo, one interesting thing and your show-ups. Never your email or phone.",
+  "huco never takes your money. You pay hosts directly by UPI.",
+  "We don't sell your data, show you ads or use your data to train AI.",
+  <>Email {EMAIL} to see, fix or delete your data.</>,
+];
+
+const sections: LegalSectionDef[] = [
+  {
+    id: "who-we-are",
+    heading: "Who runs huco",
+    body: (
+      <>
+        <p>
+          huco helps small groups of people in Gurugram meet in person, again and again. Hosts run the events; you show up and keep
+          the people you meet.
+        </p>
+        <p>
+          huco is currently run by Aniket Chaudhary, an individual based in Gurugram, Haryana, India. huco is not yet incorporated; when
+          it is, we&apos;ll update these pages and email you.
+        </p>
+        <p>
+          In this notice, &ldquo;huco&rdquo;, &ldquo;we&rdquo; and &ldquo;us&rdquo; mean Aniket Chaudhary, who runs huco. Under
+          India&apos;s Digital Personal Data Protection Act, 2023 and the rules made under it, we decide why and how your personal data
+          is used. Questions about this notice: {EMAIL}.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "what-we-collect",
+    heading: "What we collect",
+    body: (
+      <LegalList>
+        <li>From Google sign-in: your name, email address and profile photo.</li>
+        <li>Technical data: our sign-in and hosting providers record your IP address and browser type, to keep accounts secure and the service running.</li>
+        <li>Your profile: the name and photo you choose, one interesting thing about you, and your confirmation that you are 18 or over.</li>
+        <li>Event requests, and your answers to a host&apos;s question.</li>
+        <li>For paid events: the 12-digit UPI reference or the payment screenshot you give as proof.</li>
+        <li>Attendance: which events you were approved for and turned up to, which make up your show-ups and streaks.</li>
+        <li>Records of what you do in the app, such as &ldquo;sent a request&rdquo;, kept in our own database to improve huco.</li>
+        <li>The emails we send you, and whether they were delivered.</li>
+      </LegalList>
+    ),
+  },
+  {
+    id: "google-user-data",
+    heading: "Google user data",
+    body: (
+      <>
+        <p>
+          When you sign in with Google, we receive only your name, email address and profile photo. We use them only to create and run
+          your huco account: your email to sign you in and send you emails about your events, and your first name to fill in your
+          profile, which you can change. We don&apos;t show your Google photo to anyone; members see the photo you choose for huco.
+        </p>
+        <p>
+          We never sell this data, never use it for advertising, never use it to train AI models, and never share it except with the
+          service providers listed below, to run huco.
+        </p>
+        <p>
+          huco&apos;s use and transfer of information received from Google APIs follows the{" "}
+          <TextLink href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</TextLink>,
+          including the Limited Use requirements.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "phone-numbers",
+    heading: "Phone numbers",
+    body: (
+      <p>
+        huco doesn&apos;t ask for your phone number today. If it does later, giving it will be optional, only you and huco will see it,
+        and we&apos;ll use it only to reach you about an event you&apos;re in.
+      </p>
+    ),
+  },
+  {
+    id: "why-we-use-it",
+    heading: "Why we use it",
+    body: (
+      <>
+        <p>
+          We use your data to sign you in, run events and requests, give hosts proof of payment, send you emails about your events, keep
+          people safe, and improve huco.
+        </p>
+        <p>
+          We rely on your consent, which you give when you sign in and when you join an event. You can withdraw it at any time by asking
+          us to delete your account; withdrawing doesn&apos;t affect what happened before.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "who-sees-what",
+    heading: "Who sees what",
+    body: (
+      <LegalList>
+        <li>
+          People going to the same events as you see your name, photo, one interesting thing, your show-ups, streaks and Regular badge,
+          and that you&apos;re going.
+        </li>
+        <li>A host sees your request, your answers and your payment proof for their own events.</li>
+        <li>The venue address is shown only to people the host has let in.</li>
+        <li>We never show your email address, phone number or social handles to other members.</li>
+      </LegalList>
+    ),
+  },
+  {
+    id: "payments",
+    heading: "Payments",
+    body: (
+      <LegalList>
+        <li>huco does not take, hold or process money.</li>
+        <li>You pay the host directly by UPI, in your own UPI app.</li>
+        <li>The reference or screenshot you give is shown to that host only, so they can check their UPI app.</li>
+        <li>Refunds are made by the host.</li>
+      </LegalList>
+    ),
+  },
+  {
+    id: "photos-at-events",
+    heading: "Photos at events",
+    body: (
+      <p>
+        Hosts may take photos at events only with the consent of the people in them. You can ask not to be photographed, and you can ask
+        us at {EMAIL} to remove any photo of you from huco.
+      </p>
+    ),
+  },
+  {
+    id: "cookies",
+    heading: "Cookies",
+    body: (
+      <p>
+        We use only essential cookies that keep you signed in. Usage records are kept in our own database. There are no advertising
+        cookies and no third-party tracking.
+      </p>
+    ),
+  },
+  {
+    id: "where-stored",
+    heading: "Where your data is stored",
+    body: (
+      <LegalList>
+        <li>Supabase: our database and files (photos and payment proofs), stored in India, in Mumbai.</li>
+        <li>Vercel: hosts the app. Its servers run in Mumbai, and pages are delivered through Vercel&apos;s global network.</li>
+        <li>Google: sign-in, and our email through Google Workspace, which may process data outside India.</li>
+      </LegalList>
+    ),
+  },
+  {
+    id: "service-providers",
+    heading: "Service providers",
+    body: (
+      <>
+        <p>We share data only with the providers above, and only so they can run huco for us. We do not sell your data to anyone.</p>
+        <p>We may disclose data when Indian law requires it, for example to a court or a government agency with a lawful request.</p>
+      </>
+    ),
+  },
+  {
+    id: "security",
+    heading: "Security",
+    body: (
+      <LegalList>
+        <li>Everything travels encrypted (HTTPS).</li>
+        <li>Access rules in the database decide who can read each row, so members see only what this notice says they can.</li>
+        <li>Payment proofs are private files that only you and that event&apos;s host can open, through short-lived links.</li>
+        <li>Access to the database and its admin tools is limited to the founder.</li>
+      </LegalList>
+    ),
+  },
+  {
+    id: "retention",
+    heading: "How long we keep it",
+    body: (
+      <LegalList>
+        <li>Your account data: while your account is open.</li>
+        <li>After you ask us to delete your account: deleted within 30 days, and gone from backups within a further 30 days.</li>
+        <li>Payment proofs: at most 12 months after the event.</li>
+        <li>Emails we sent you, and our records of them: 12 months.</li>
+        <li>Records of what you do in the app: while your account is open. When it&apos;s deleted, they&apos;re unlinked from your account and can&apos;t be traced back to you.</li>
+        <li>Technical data: kept by our providers for a short time; sign-in sessions last until you sign out or they expire.</li>
+        <li>If we remove content or an account for breaking our terms, we may keep the related records for 180 days, as Indian law requires.</li>
+      </LegalList>
+    ),
+  },
+  {
+    id: "your-rights",
+    heading: "Your rights",
+    body: (
+      <>
+        <p>Under the Digital Personal Data Protection Act, 2023 you can:</p>
+        <LegalList>
+          <li>get a summary of the personal data we hold about you and what we do with it;</li>
+          <li>have it corrected, completed or updated;</li>
+          <li>have it erased;</li>
+          <li>withdraw your consent;</li>
+          <li>nominate someone to use these rights for you if you die or can&apos;t act;</li>
+          <li>complain to our Grievance Officer, and then to the Data Protection Board of India.</li>
+        </LegalList>
+      </>
+    ),
+  },
+  {
+    id: "access-or-delete",
+    heading: "Access or delete your data",
+    body: (
+      <p>
+        Email {EMAIL} from the email address on your huco account and say what you&apos;d like: a copy, a correction or deletion. We
+        confirm by reply, and act within the times in this notice.
+      </p>
+    ),
+  },
+  {
+    id: "if-something-goes-wrong",
+    heading: "If something goes wrong",
+    body: <p>If a data breach affects your personal data, we&apos;ll tell you and the Data Protection Board of India, as the law requires.</p>,
+  },
+  {
+    id: "under-18",
+    heading: "Under-18s",
+    body: <p>huco is only for people aged 18 and over. If we learn that someone under 18 has an account, we delete it.</p>,
+  },
+  {
+    id: "grievance-officer",
+    heading: "Grievance Officer",
+    body: (
+      <>
+        <LegalList>
+          <li>Name: Aniket Chaudhary</li>
+          <li>Email: {EMAIL}</li>
+          <li>Location: Gurugram, Haryana, India</li>
+        </LegalList>
+        <p>We acknowledge complaints within 24 hours and resolve them within 15 days.</p>
+        <p>If you&apos;re not satisfied with our answer, you can complain to the Data Protection Board of India.</p>
+      </>
+    ),
+  },
+  {
+    id: "changes",
+    heading: "Changes to this notice",
+    body: <p>We&apos;ll email members before a material change takes effect, and show the new date at the top of this page.</p>,
+  },
+];
 
 export default function PrivacyPage() {
-  return (
-    <LegalPage title="Privacy">
-      <p className="text-moon-muted">Last updated: 5 December 2026</p>
-
-      <LegalSection heading="Who we are">
-        <p>
-          huco helps small, recurring communities meet in person. Hosts run their own events on huco. huco decides how your
-          personal data is used, under India’s Digital Personal Data Protection Act, 2023 (the DPDP Act).
-        </p>
-        <p>
-          Contact: <a className="font-semibold text-moon underline underline-offset-4" href="mailto:hello@huco.space">hello@huco.space</a>
-        </p>
-        <p>
-          <LegalPlaceholder>[Legal entity name and address to be added]</LegalPlaceholder>
-        </p>
-      </LegalSection>
-
-      <LegalSection heading="What we collect">
-        <LegalList>
-          <li>When you sign in with Google: your name, email address and Google profile photo.</li>
-          <li>The profile you fill in: your name, a photo, one interesting thing, and confirmation that you are 18 or over.</li>
-          <li>Event requests, and your answers to a host’s questions.</li>
-          <li>For paid events: the UPI reference number or the payment screenshot you give as proof.</li>
-          <li>Attendance and show-ups.</li>
-          <li>Records of actions in the app, such as “sent a request”, used to improve huco.</li>
-          <li>Emails we send you.</li>
-        </LegalList>
-      </LegalSection>
-
-      <LegalSection heading="Why we collect it">
-        <p>We use your data to run sign-in, events and joining, to give hosts proof of payment, to send emails, to keep people safe, and to improve huco.</p>
-        <p>We use it with your consent, which you give when you sign in and join events. You can withdraw consent at any time, though some features may stop working without it.</p>
-      </LegalSection>
-
-      <LegalSection heading="Who sees what">
-        <LegalList>
-          <li>Other members see your name, photo, one interesting thing, your standing (show-ups, streaks, Regular badge), and that you are going to an event.</li>
-          <li>Hosts see your request, your answers and the payment proof for their events.</li>
-          <li>We never show your email, phone number or social handles to other members.</li>
-          <li>The venue address is shown only to people who are in.</li>
-        </LegalList>
-      </LegalSection>
-
-      <LegalSection heading="Payments">
-        <LegalList>
-          <li>huco does not take or hold money.</li>
-          <li>You pay the host directly by UPI.</li>
-          <li>Refunds are handled by the host.</li>
-        </LegalList>
-      </LegalSection>
-
-      <LegalSection heading="Service providers">
-        <p>We share data with these providers, only to run huco:</p>
-        <LegalList>
-          <li>Supabase: database and storage, India region.</li>
-          <li>Vercel: hosting.</li>
-          <li>Google: sign-in and Google Workspace email.</li>
-        </LegalList>
-        <p>We do not sell your data.</p>
-      </LegalSection>
-
-      <LegalSection heading="How long we keep it">
-        <LegalList>
-          <li>While your account is open.</li>
-          <li>Payment proofs are kept until the event is over and settled, then for at most 12 months.</li>
-          <li>You can ask for deletion at any time.</li>
-        </LegalList>
-      </LegalSection>
-
-      <LegalSection heading="Your rights under the DPDP Act">
-        <LegalList>
-          <li>Ask for a summary of your data.</li>
-          <li>Ask us to correct it.</li>
-          <li>Ask us to erase it.</li>
-          <li>Withdraw your consent.</li>
-          <li>Nominate someone to act for you.</li>
-          <li>Raise a grievance: write to hello@huco.space. We reply within 30 days.</li>
-          <li>Complain to the Data Protection Board of India.</li>
-        </LegalList>
-      </LegalSection>
-
-      <LegalSection heading="Age">
-        <p>huco is for people 18 and over.</p>
-      </LegalSection>
-
-      <LegalSection heading="Changes">
-        <p>If we change this notice, we will show the changes here, with a new date.</p>
-      </LegalSection>
-    </LegalPage>
-  );
+  return <LegalDocument title="Privacy" updated="5 December 2026" summary={summary} sections={sections} />;
 }
