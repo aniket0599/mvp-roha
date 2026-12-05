@@ -33,16 +33,19 @@ test("a guest pays by UPI, adds the reference and sends a request; emails go to 
   await signUp(page, email, name, `/e/${event.code}`);
 
   await expect(page.getByRole("heading", { name: "₹800", level: 2 })).toBeVisible();
-  const pay = page.getByRole("link", { name: "Pay in your UPI app" });
-  const href = (await pay.getAttribute("href"))!;
-  expect(href).toMatch(/^upi:\/\/pay\?pa=hana\.test%40okaxis&pn=Hana&am=800\.00&cu=INR&tn=/);
-  expect(decodeURIComponent(href.split("tn=")[1]).length).toBeLessThanOrEqual(50);
+  // A touch screen gets one button per UPI app (a plain upi:// link can open WhatsApp).
+  for (const name of ["GPay", "PhonePe", "Paytm"]) {
+    const pay = page.getByRole("link", { name: `Pay in ${name}` });
+    await expect(pay).toBeVisible();
+    const href = (await pay.getAttribute("href"))!;
+    expect(href).toMatch(/^upi:\/\/pay\?pa=hana\.test%40okaxis&pn=Hana&am=800\.00&cu=INR&tn=/);
+    expect(decodeURIComponent(href.split("tn=")[1]).length).toBeLessThanOrEqual(50);
+  }
 
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.getByRole("button", { name: "Copy UPI ID" }).click();
+  await page.getByRole("button", { name: "Copy UPI ID and pay in any app" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("hana.test@okaxis");
-  await page.getByRole("button", { name: "Copy amount" }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("800");
+  await expect(page.getByRole("status").filter({ hasText: "Open any UPI app, paste it and pay ₹800." })).toBeVisible();
 
   // Proof is required, and a reference is 12 digits.
   await page.getByRole("button", { name: "Send request" }).click();

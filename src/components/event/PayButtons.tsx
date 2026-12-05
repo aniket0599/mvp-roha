@@ -1,44 +1,61 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { track } from "@/lib/analytics/client";
+import { UPI_APPS, appPayLink, platformOf, type UpiApp } from "@/lib/events/upi";
 
-/** "Pay ₹800" opens the UPI app. Copy buttons are the fallback when an app refuses the link. */
-export function PayButtons({ link, upiId, amount, label }: { link: string; upiId: string; amount: string; label: string }) {
-  const [copied, setCopied] = useState<"upi_id" | "amount" | null>(null);
-  const [showValues, setShowValues] = useState(false);
+/**
+ * One button per UPI app, because a plain UPI link opens whichever app the phone chose,
+ * which can be WhatsApp. "Copy UPI ID" covers every other app, and any app that refuses
+ * the link. The app buttons are for touch screens; anything else gets the QR.
+ */
+export function PayButtons({ link, upiId, price }: { link: string; upiId: string; price: string }) {
+  const [copied, setCopied] = useState(false);
+  const [showValue, setShowValue] = useState(false);
 
-  async function copy(what: "upi_id" | "amount", value: string) {
+  // The href stays the plain link, so the server markup (and the host's preview) is the same
+  // for every phone; the named app is chosen on tap.
+  function open(app: UpiApp, e: MouseEvent<HTMLAnchorElement>) {
+    e.preventDefault();
+    track("pay_started", { app });
+    window.location.href = appPayLink(app, link, platformOf(navigator.userAgent, navigator.maxTouchPoints));
+  }
+
+  async function copy() {
     try {
-      await navigator.clipboard.writeText(value);
-      setCopied(what);
-      track("upi_copied", { what });
+      await navigator.clipboard.writeText(upiId);
+      setCopied(true);
+      track("upi_copied", { what: "upi_id" });
     } catch {
-      // The clipboard can be refused (permissions, old browsers): show the values to select.
-      setShowValues(true);
+      // The clipboard can be refused (permissions, old browsers): show the ID to select.
+      setShowValue(true);
     }
   }
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Phones only: a laptop has no UPI app to open, so it gets the QR instead. */}
-      <a href={link} onClick={() => track("pay_started")} className="pill-button w-full bg-sun text-ink-on-sun md:hidden">
-        {label}
-      </a>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => copy("upi_id", upiId)} className="pill-button border-2 border-moon-muted text-[15px] text-moon">
-          {copied === "upi_id" ? "UPI ID copied" : "Copy UPI ID"}
-        </button>
-        <button type="button" onClick={() => copy("amount", amount)} className="pill-button border-2 border-moon-muted text-[15px] text-moon">
-          {copied === "amount" ? "Amount copied" : "Copy amount"}
-        </button>
+      <div className="hidden grid-cols-3 gap-2 [@media(pointer:coarse)]:grid">
+        {UPI_APPS.map(({ app, name }) => (
+          <a
+            key={app}
+            href={link}
+            onClick={(e) => open(app, e)}
+            aria-label={`Pay in ${name}`}
+            className="pill-button bg-sun px-2 text-[16px] text-ink-on-sun"
+          >
+            {name}
+          </a>
+        ))}
       </div>
-      <p role="status" className="sr-only">
-        {copied === "upi_id" ? "UPI ID copied" : copied === "amount" ? "Amount copied" : ""}
+      <button type="button" onClick={copy} className="pill-button w-full border-2 border-moon-muted text-[16px] text-moon">
+        {copied ? "UPI ID copied" : "Copy UPI ID and pay in any app"}
+      </button>
+      <p role="status" className={copied ? "text-[15px] font-semibold text-moon-muted" : "sr-only"}>
+        {copied ? `Open any UPI app, paste it and pay ${price}.` : ""}
       </p>
-      {showValues ? (
-        <p className="select-all break-words text-[15px] text-moon">
-          {upiId}, {amount}
+      {showValue ? (
+        <p className="text-[15px] text-moon-muted">
+          <span className="select-all break-words font-semibold text-moon">{upiId}</span> Copy it, then open any UPI app and pay {price}.
         </p>
       ) : null}
     </div>
