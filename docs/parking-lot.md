@@ -18,3 +18,7 @@ Moved out of the pilot build on 30 Nov 2026 (after the 11 Dec freeze):
 - Waitlist and auto-promotion: once an event fills up.
 - Host thank-you with one feedback question: after the first events, when hosts want to follow up.
 - WhatsApp messages: after WhatsApp Business approval; email covers the pilot.
+
+Parked on 5 Dec 2026:
+
+- Readable event links (`huco.space/e/4k39a75v/sunday-coffee-club`, looked up by the code alone so renames never break a link; title only, never the venue): when hosts ask for nicer links. The share card already shows the title and poster.

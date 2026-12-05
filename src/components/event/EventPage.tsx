@@ -77,7 +77,8 @@ function Join({ event }: { event: EventPageData }) {
             {rupees(j.pricePaise)}
           </h2>
           <p className="text-[17px] text-moon">Pay {host} by UPI, then send your request with the reference.</p>
-          <div className="hidden flex-col gap-2 md:flex">
+          {/* No touch screen (a laptop has no UPI app): the QR leads. Phones, even held sideways, get the app buttons. */}
+          <div className="flex flex-col gap-2 [@media(pointer:coarse)]:hidden">
             <div
               className="w-[180px] overflow-hidden rounded-[14px]"
               role="img"
@@ -86,7 +87,7 @@ function Join({ event }: { event: EventPageData }) {
             />
             <p className="text-[15px] font-semibold text-moon-muted">Scan with your phone&apos;s UPI app.</p>
           </div>
-          <PayButtons link={j.link} upiId={j.upiId} amount={String(j.pricePaise / 100)} label="Pay in your UPI app" />
+          <PayButtons link={j.link} upiId={j.upiId} price={rupees(j.pricePaise)} />
           <RequestForm eventId={event.id} paid question={j.question} />
         </section>
       );

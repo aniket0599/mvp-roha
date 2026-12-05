@@ -32,7 +32,11 @@ Checks after the fixes: typecheck and lint clean, build passes, `npm run test:db
 
 ## Carried forward (QA round 2)
 
-- **R2-1** (minor, before 7 Dec): the Pay button hides from 768px up, so a phone held sideways sees only the QR. Use a touch media query (`pointer: coarse`) instead of width.
+- **R2-1** (fixed 5 Dec, sprint/04-pay-apps): touch screens get the app buttons, anything else the QR, decided by `pointer: coarse` instead of width, so a phone held sideways keeps them.
 - **R2-2**: tests assume a fresh seed; CI always resets, locally run `npm run db:reset` first.
 - Emails marked `failed` (after 5 attempts) are not retried automatically; a failed "You're in" needs a manual resend.
 - Founder to confirm: Who's going without shared-community tags.
+
+## After launch (5 Dec 2026, found on production)
+
+- "Pay in your UPI app" opened WhatsApp: a plain `upi://` link opens whichever app the phone chose for UPI. Replaced by one button per app (GPay, PhonePe, Paytm): on Android an intent link naming the app's package, on iPhone the app's own scheme; the href stays the plain link so the host's preview matches. "Copy UPI ID and pay in any app" replaces the two copy buttons and says "Open any UPI app, paste it and pay ₹…" once copied. Unit tests for the links; `join.spec.ts` updated. To check on real iPhone and Android: each button opens its app with the amount filled in.
