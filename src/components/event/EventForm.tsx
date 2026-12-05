@@ -316,7 +316,13 @@ export function EventForm({ initial, status, priceLocked, photoBase, initialUrls
 
       <div className="flex flex-col gap-2">
         <label htmlFor="upiId" className={labelClass}>Your UPI ID (guests pay you here)</label>
-        <input id="upiId" type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="For example, name@okaxis" value={v.upiId} disabled={priceLocked.locked} onChange={(e) => set("upiId", e.target.value)} className={`${fieldClass} min-h-[52px]`} {...a11y("upiId")} />
+        <input id="upiId" type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="For example, name@okaxis" value={v.upiId} disabled={priceLocked.locked} onChange={(e) => set("upiId", e.target.value)} className={`${fieldClass} min-h-[52px]`} {...a11y("upiId")} aria-describedby={[errors.upiId ? "upiId-error" : null, priceLocked.locked ? null : "upiId-hint"].filter(Boolean).join(" ") || undefined} />
+        {/* A UPI ID on a credit card can't receive money from people; other apps say it doesn't exist (found on production, 5 Dec). */}
+        {priceLocked.locked ? null : (
+          <p id="upiId-hint" className="text-[15px] font-medium text-moon-muted">
+            Use a UPI ID linked to your bank account, not a credit card. Send ₹1 to it from another app to check.
+          </p>
+        )}
         {err("upiId")}
         {priceLocked.locked && priceLocked.reason ? <p className="text-[15px] font-medium text-moon-muted">{priceLocked.reason}</p> : null}
       </div>
