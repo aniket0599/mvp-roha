@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { publicSupabaseEnv } from "@/lib/supabase/env";
 import QRCode from "qrcode";
-import { CODE_PATTERN, type EventPageData, type Guest, type JoinState, type PosterColor } from "./types";
+import { CODE_PATTERN, type EventPageData, type Guest, type HostCard, type JoinState, type PayDetails, type PosterColor } from "./types";
 import { upiLink, upiNote } from "./upi";
 
 export const EVENT_PHOTOS = "event-photos";
@@ -13,7 +13,7 @@ export function eventPhotoUrl(path: string): string {
 }
 
 const EVENT_COLUMNS =
-  "id, code, status, title, starts_at, area, hosted_by, description, what_to_expect, who_for, price_paise, poster_color, cover_path, photo_paths, capacity, spots_taken, custom_question";
+  "id, code, status, community_id, created_by, title, starts_at, area, hosted_by, description, what_to_expect, who_for, price_paise, poster_color, cover_path, photo_paths, capacity, spots_taken, custom_question";
 
 /** Avatars go through a stable route, so markup doesn't change with each signed URL. */
 export function avatarUrl(userId: string): string {
@@ -24,28 +24,53 @@ export function avatarUrl(userId: string): string {
 async function loadGuests(client: SupabaseClient, eventId: string): Promise<Guest[]> {
   const { data } = await client
     .from("event_guests")
-    .select("user_id, name, hook, photo_path")
+    .select("user_id, name, hook, weekends, photo_path")
     .eq("event_id", eventId)
     .order("name", { ascending: true });
   return (data ?? []).map((g) => ({
     userId: g.user_id as string,
     name: (g.name as string | null) ?? "Someone",
     hook: (g.hook as string | null) ?? null,
+    weekends: (g.weekends as string | null) ?? null,
     photoUrl: g.photo_path ? avatarUrl(g.user_id as string) : null,
   }));
 }
 
-/** The Pay state: the host's UPI ID, the price, a UPI link with a note naming the guest, a QR. */
-async function payState(
+/**
+ * The event's host card, from the public host_profiles view: the host who created the event,
+ * or the community's host. Null if they aren't a verified host.
+ */
+async function loadHost(client: SupabaseClient, e: { created_by: string | null; community_id: string }): Promise<HostCard | null> {
+  let hostId = e.created_by;
+  if (!hostId) {
+    const { data } = await client.from("communities").select("owner_id").eq("id", e.community_id).maybeSingle();
+    hostId = (data?.owner_id as string | null) ?? null;
+  }
+  if (!hostId) return null;
+  const { data: h } = await client.from("host_profiles").select("user_id, name, pitch, instagram, photo_path").eq("user_id", hostId).maybeSingle();
+  if (!h) return null;
+  return {
+    userId: h.user_id as string,
+    name: (h.name as string | null) ?? "Your host",
+    pitch: (h.pitch as string | null) ?? null,
+    instagram: (h.instagram as string | null) ?? null,
+    photoUrl: h.photo_path ? avatarUrl(h.user_id as string) : null,
+    profileUrl: `/hosts/${h.user_id}`,
+  };
+}
+
+/** Pay details for an approved guest: the UPI ID (readable only now), the price, a link, a QR. */
+async function payDetails(
   client: SupabaseClient,
-  e: { id: string; title: string; hosted_by: string | null; price_paise: number; custom_question: string | null },
+  e: { id: string; title: string; hosted_by: string | null; price_paise: number },
+  requestId: string,
   viewerId: string,
-): Promise<JoinState> {
+): Promise<PayDetails | null> {
   const [{ data: pay }, { data: me }] = await Promise.all([
     client.from("event_payment_details").select("upi_id").eq("event_id", e.id).maybeSingle(),
     client.from("profiles").select("name").eq("user_id", viewerId).maybeSingle(),
   ]);
-  if (!pay?.upi_id) return { kind: "free", question: e.custom_question };
+  if (!pay?.upi_id) return null;
   const link = upiLink({
     upiId: pay.upi_id,
     payee: e.hosted_by ?? "huco host",
@@ -53,7 +78,7 @@ async function payState(
     note: upiNote(e.title, (me?.name as string | null) ?? null),
   });
   const qrSvg = await QRCode.toString(link, { type: "svg", margin: 1, color: { dark: "#160F2B", light: "#F6F1FF" } });
-  return { kind: "pay", upiId: pay.upi_id, pricePaise: e.price_paise, link, qrSvg, question: e.custom_question };
+  return { requestId, upiId: pay.upi_id, pricePaise: e.price_paise, link, qrSvg };
 }
 
 /**
@@ -88,37 +113,45 @@ export async function loadEventPage(client: SupabaseClient, where: Where, viewAs
 
   const started = e.starts_at !== null && Date.parse(e.starts_at) <= Date.now();
   const full = e.capacity !== null && e.spots_taken >= e.capacity;
-  const open = (): Promise<JoinState> =>
-    e.price_paise > 0 && user ? payState(client, e, user.id) : Promise.resolve({ kind: "free", question: e.custom_question });
+  const paid = e.price_paise > 0;
+  const requestForm = (needsSocial: boolean): JoinState => ({ kind: "request", paid, question: e.custom_question, needsSocial });
 
   let join: JoinState;
   if (viewAs === "preview-in") {
     join = { kind: "in", guests: await loadGuests(client, e.id) };
   } else if (viewAs === "preview-guest") {
-    // A signed-in guest who hasn't requested yet; the note in the UPI link carries the
-    // viewer's own first name (the one allowed difference from a guest's view).
-    join = started ? { kind: "past" } : full ? { kind: "full" } : await open();
+    // A new signed-in guest who hasn't requested yet: on a paid event they're asked for a link.
+    join = started ? { kind: "past" } : full ? { kind: "full" } : requestForm(paid);
   } else if (!user) {
     join = started ? { kind: "past" } : full ? { kind: "full" } : { kind: "signed-out" };
   } else {
     const [{ data: hostRow }, { data: r }] = await Promise.all([
-      client.from("community_members").select("role").eq("user_id", user.id).in("role", ["host", "cohost"]).eq(
-        "community_id",
-        (await client.from("events").select("community_id").eq("id", e.id).single()).data?.community_id ?? "",
-      ),
-      client.from("requests").select("status").eq("event_id", e.id).eq("user_id", user.id).maybeSingle(),
+      client.from("community_members").select("role").eq("user_id", user.id).in("role", ["host", "cohost"]).eq("community_id", e.community_id),
+      client.from("requests").select("id, status").eq("event_id", e.id).eq("user_id", user.id).maybeSingle(),
     ]);
     const roles = (hostRow ?? []).map((h) => h.role as string);
+    const status = r?.status as string | undefined;
     if (roles.includes("host")) join = { kind: "host", manageUrl: `/host/events/${e.id}` };
     // Cohosts are paused for 12 Dec: no host pages for them (QA round 1, B8).
     else if (roles.includes("cohost")) join = { kind: "cohost" };
-    else if (r?.status === "in") join = { kind: "in", guests: await loadGuests(client, e.id) };
-    else if (r?.status === "declined") join = { kind: "declined" };
-    else if (r) join = { kind: "requested" };
+    else if (status === "in") join = { kind: "in", guests: await loadGuests(client, e.id) };
+    else if (status === "declined") join = { kind: "declined" };
+    else if (status === "released") join = { kind: "released" };
+    else if (status === "payment_submitted") join = { kind: "payment-submitted", requestId: r!.id as string };
+    else if (status === "approved_unpaid") {
+      const pay = await payDetails(client, e, r!.id as string, user.id);
+      join = pay ? { kind: "approved", pay } : { kind: "requested" };
+    } else if (r) join = { kind: "requested" };
     else if (started) join = { kind: "past" };
     else if (full) join = { kind: "full" };
-    else join = await open();
+    else if (!paid) join = requestForm(false);
+    else {
+      const { data: links } = await client.from("member_contacts").select("instagram, linkedin").eq("user_id", user.id).maybeSingle();
+      join = requestForm(!links?.instagram && !links?.linkedin);
+    }
   }
+
+  const host = await loadHost(client, e);
 
   return {
     id: e.id,
@@ -136,6 +169,7 @@ export async function loadEventPage(client: SupabaseClient, where: Where, viewAs
     coverUrl: e.cover_path ? eventPhotoUrl(e.cover_path) : null,
     photoUrls: ((e.photo_paths as string[] | null) ?? []).map(eventPhotoUrl),
     venue,
+    host,
     join,
   };
 }

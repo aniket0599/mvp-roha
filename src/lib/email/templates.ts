@@ -13,7 +13,15 @@ export const DEFAULT_TEMPLATES: Record<string, { subject: string; body: string }
   },
   new_request: {
     subject: "New request for {{event_title}}",
-    body: "Hi {{host_name}},\n\n{{guest_name}} wants to join {{event_title}}.{{payment_line}}\n\nApprove or decline: {{manage_url}}",
+    body: "Hi {{host_name}},\n\n{{guest_name}} wants to join {{event_title}}.\n\nSee their answer and profile, then approve or decline: {{manage_url}}",
+  },
+  approved_pay: {
+    subject: "You're approved: pay to lock your seat at {{event_title}}",
+    body: "Hi {{first_name}},\n\n{{host_name}} approved your request for {{event_title}} on {{event_date}}.\n\nPay {{price}} to lock your seat: {{event_url}}\n\nPay within 24 hours or {{host_name}} may release your seat.",
+  },
+  payment_submitted: {
+    subject: "Payment to check: {{guest_name}}, {{event_title}}",
+    body: "Hi {{host_name}},\n\n{{guest_name}} sent payment for {{event_title}}.{{payment_line}}\n\nCheck your UPI app, then confirm: {{manage_url}}",
   },
   you_are_in: {
     subject: "You're in: {{event_title}}",
@@ -21,7 +29,11 @@ export const DEFAULT_TEMPLATES: Record<string, { subject: string; body: string }
   },
   declined: {
     subject: "About {{event_title}}",
-    body: "Hi {{first_name}},\n\n{{host_name}} couldn't fit you in to {{event_title}} this time.{{refund_line}}\n\nSee what else is on: {{events_url}}",
+    body: "Hi {{first_name}},\n\n{{host_name}} couldn't fit you in to {{event_title}} this time. Thank you for asking; we hope to see you at the next one.\n\nSee what else is on: {{events_url}}",
+  },
+  seat_released: {
+    subject: "Your seat at {{event_title}}",
+    body: "Hi {{first_name}},\n\n{{host_name}} released your seat at {{event_title}}. If you think this is a mistake, reply to this email.\n\nSee what else is on: {{events_url}}",
   },
 };
 

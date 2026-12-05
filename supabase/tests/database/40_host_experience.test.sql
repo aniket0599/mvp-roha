@@ -77,15 +77,15 @@ select is((select count(*) from public.event_private where event_id = :e9)::int,
 reset role;
 update public.requests set status = 'in' where id = 'a0000000-0000-0000-0000-000000000093';
 
--- ── UPI ID: signed in, published events; drafts hosts only (criterion 15) ──
+-- ── UPI ID: since sprint 05 only the writing host and guests approved to pay ──
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000006","role":"authenticated"}', true);
 set local role authenticated;
-select is((select upi_id from public.event_payment_details where event_id = :e9), 'hana.e9@okaxis', 'Sam reads E9''s UPI ID');
+select is((select count(*) from public.event_payment_details where event_id = :e9)::int, 0, 'Sam (no request) cannot read E9''s UPI ID');
 select is((select count(*) from public.event_payment_details where event_id = :e2)::int, 0, 'Sam cannot read draft E2''s UPI ID');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000008","role":"authenticated"}', true);
 set local role authenticated;
-select is((select count(*) from public.event_payment_details where event_id = :e2)::int, 1, 'Cleo reads draft E2''s UPI ID');
+select is((select count(*) from public.event_payment_details where event_id = :e2)::int, 0, 'Cleo (cohost, paused) cannot read draft E2''s UPI ID');
 reset role;
 select is((select count(*) from public.event_payment_details where event_id = 'e0000000-0000-0000-0000-000000000003')::int, 0, 'free E3 has no UPI ID');
 

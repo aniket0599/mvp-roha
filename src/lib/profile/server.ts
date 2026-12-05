@@ -8,7 +8,15 @@ export const PHOTO_URL_SECONDS = 3600;
 export interface MyProfile {
   userId: string;
   name: string | null;
+  /** The one-line pitch. */
   hook: string | null;
+  weekends: string | null;
+  bio: string | null;
+  showInstagram: boolean;
+  isHost: boolean;
+  /** Private: only the member, huco and hosts of events they request see these. */
+  instagram: string | null;
+  linkedin: string | null;
   photoPath: string | null;
   photoUrl: string | null;
   adultConfirmed: boolean;
@@ -21,16 +29,25 @@ export async function signedPhotoUrl(client: SupabaseClient, path: string | null
 }
 
 export async function getMyProfile(client: SupabaseClient, userId: string): Promise<MyProfile | null> {
-  const { data } = await client
-    .from("profiles")
-    .select("user_id, name, hook, photo_path, adult_confirmed_at")
-    .eq("user_id", userId)
-    .maybeSingle();
+  const [{ data }, { data: links }] = await Promise.all([
+    client
+      .from("profiles")
+      .select("user_id, name, hook, weekends, bio, show_instagram, is_host, photo_path, adult_confirmed_at")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    client.from("member_contacts").select("instagram, linkedin").eq("user_id", userId).maybeSingle(),
+  ]);
   if (!data) return null;
   return {
     userId: data.user_id,
     name: data.name,
     hook: data.hook,
+    weekends: data.weekends,
+    bio: data.bio,
+    showInstagram: data.show_instagram === true,
+    isHost: data.is_host === true,
+    instagram: (links?.instagram as string | null) ?? null,
+    linkedin: (links?.linkedin as string | null) ?? null,
     photoPath: data.photo_path,
     photoUrl: await signedPhotoUrl(client, data.photo_path),
     adultConfirmed: Boolean(data.adult_confirmed_at),

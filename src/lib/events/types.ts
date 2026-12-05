@@ -3,23 +3,49 @@ export type PosterColor = "lilac" | "mint" | "sun";
 export interface Guest {
   userId: string;
   name: string;
+  /** The one-line pitch. */
   hook: string | null;
+  weekends: string | null;
   /** A stable URL (the avatar route), so the page's markup is the same for every viewer. */
   photoUrl: string | null;
 }
 
-/** The join area, one state per viewer; the first matching state wins (sprint 03 contract). */
+/** The event's host, from the public host_profiles view (Verified = is_host). */
+export interface HostCard {
+  userId: string;
+  name: string;
+  pitch: string | null;
+  instagram: string | null;
+  photoUrl: string | null;
+  profileUrl: string;
+}
+
+/** The UPI details, shown only once the host has approved this guest (sprint 05, A1). */
+export interface PayDetails {
+  requestId: string;
+  upiId: string;
+  pricePaise: number;
+  link: string;
+  qrSvg: string;
+}
+
+/**
+ * The join area, one state per viewer; the first matching state wins (sprint 05 contract).
+ * requested → approved (paid) → payment_submitted → in; or declined / released.
+ */
 export type JoinState =
   | { kind: "host"; manageUrl: string }
   | { kind: "cohost" }
   | { kind: "in"; guests: Guest[] }
   | { kind: "requested" }
+  | { kind: "approved"; pay: PayDetails }
+  | { kind: "payment-submitted"; requestId: string }
   | { kind: "declined" }
+  | { kind: "released" }
   | { kind: "past" }
   | { kind: "full" }
   | { kind: "signed-out" }
-  | { kind: "pay"; upiId: string; pricePaise: number; link: string; qrSvg: string; question: string | null }
-  | { kind: "free"; question: string | null };
+  | { kind: "request"; paid: boolean; question: string | null; needsSocial: boolean };
 
 /** Everything the guest page shows. Venue name and address only when the viewer may read them. */
 export interface EventPageData {
@@ -38,6 +64,7 @@ export interface EventPageData {
   coverUrl: string | null;
   photoUrls: string[];
   venue: { name: string | null; address: string | null } | null;
+  host: HostCard | null;
   join: JoinState;
 }
 

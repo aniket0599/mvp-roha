@@ -1,15 +1,17 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { admin, createEvent, signInAs } from "./admin";
 import { signUp, uniqueEmail, waitForEmail } from "./helpers";
 
-// Sprint 03: paying, requesting, host decisions, emails. Each test makes its own event.
+// Sprint 05: approve first, then pay. Each test makes its own event. Host-name text is matched
+// loosely: a parallel profile test renames Hana for a moment.
 
 const PNG = readFileSync("public/brand/icon-512.png");
 
 /** Unique per call, so parallel and repeated runs never share a title, name or email. */
 const uid = () => crypto.randomUUID().replace(/[^a-z]/g, "").slice(0, 6);
+const ref12 = (lead: number) => `${lead}${String(Date.now()).slice(-11)}`;
 
 async function noSeriousAxe(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -17,103 +19,274 @@ async function noSeriousAxe(page: Page) {
   expect(serious, serious.map((v) => `${v.id}: ${v.help}`).join("\n")).toEqual([]);
 }
 
+async function userId(name: string): Promise<string> {
+  const { data } = await admin().from("profiles").select("user_id").eq("name", name).single();
+  return data!.user_id as string;
+}
+
 async function requestRow(eventId: string, name: string) {
   const db = admin();
-  const { data: p } = await db.from("profiles").select("user_id").eq("name", name).single();
-  const { data } = await db.from("requests").select("id, status, approved_by, answer").eq("event_id", eventId).eq("user_id", p!.user_id);
+  const { data } = await db.from("requests").select("id, status, approved_by, answer").eq("event_id", eventId).eq("user_id", await userId(name));
   const ids = (data ?? []).map((r) => r.id);
   const { data: pays } = ids.length ? await db.from("payments").select("*").in("request_id", ids) : { data: [] };
   return { requests: data ?? [], payments: pays ?? [] };
 }
 
-test("a guest pays by UPI, adds the reference and sends a request; emails go to both", async ({ page, context }) => {
+async function outboxCount(name: string, template: string): Promise<number> {
+  const { data } = await admin().from("notification_outbox").select("id").eq("user_id", await userId(name)).eq("template", template);
+  return data?.length ?? 0;
+}
+
+/** A guest who signed up and requested a paid event with an Instagram handle. */
+async function requester(browser: Browser, eventCode: string, tag: string) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const page = await ctx.newPage();
+  const person = { email: uniqueEmail(tag), name: `${tag[0].toUpperCase()}${tag.slice(1)}${uid()}`, page };
+  await signUp(page, person.email, person.name, `/e/${eventCode}`);
+  await page.getByLabel("Instagram handle").fill(`@${tag}.${uid()}`);
+  await page.getByRole("button", { name: "Request to join" }).click();
+  await expect(page.getByText(/Waiting for \S+ to approve/)).toBeVisible();
+  return person;
+}
+
+async function hostTab(browser: Browser, eventId: string): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  await signInAs(page, "hana@huco.test", `/host/events/${eventId}`);
+  return page;
+}
+
+test("paid: request with a link → host approves → guest pays → host confirms → in; emails at each step", async ({ page, browser }) => {
   const event = await createEvent({ title: `Pay night ${uid()}`, pricePaise: 80000, question: "Your favourite dish?" });
   const email = uniqueEmail("payer");
   const name = `Payer${uid()}`;
   await signUp(page, email, name, `/e/${event.code}`);
 
-  await expect(page.getByRole("heading", { name: "₹800", level: 2 })).toBeVisible();
-  // A touch screen gets one button per UPI app (a plain upi:// link can open WhatsApp).
-  for (const name of ["GPay", "PhonePe", "Paytm"]) {
-    const pay = page.getByRole("link", { name: `Pay in ${name}` });
-    await expect(pay).toBeVisible();
-    const href = (await pay.getAttribute("href"))!;
-    expect(href).toMatch(/^upi:\/\/pay\?pa=hana\.test%40okaxis&pn=Hana&am=800\.00&cu=INR&tn=/);
-    expect(decodeURIComponent(href.split("tn=")[1]).length).toBeLessThanOrEqual(50);
-  }
-
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.getByRole("button", { name: "Copy UPI ID and pay in any app" }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("hana.test@okaxis");
-  await expect(page.getByRole("status").filter({ hasText: "Open any UPI app, paste it and pay ₹800." })).toBeVisible();
-
-  // Proof is required, and a reference is 12 digits.
-  await page.getByRole("button", { name: "Send request" }).click();
-  await expect(page.locator("#reference-error")).toHaveText("Add the 12-digit UPI reference or a screenshot.");
-  await expect(page.getByLabel("UPI reference (12 digits)")).toBeFocused();
-  await page.getByLabel("UPI reference (12 digits)").fill("12345");
-  await page.getByRole("button", { name: "Send request" }).click();
-  await expect(page.locator("#reference-error")).toHaveText("A UPI reference is 12 digits.");
+  // Step 1: request. A paid request needs a link (only the host sees it); nothing about paying yet.
+  await expect(page.getByRole("button", { name: "Request to join" })).toBeVisible();
+  expect(await page.content()).not.toMatch(/upi:\/\/|hana\.test@okaxis/);
+  await page.getByLabel("Your favourite dish?").fill("Rajma chawal");
+  await page.getByRole("button", { name: "Request to join" }).click();
+  await expect(page.locator("#instagram-error")).toHaveText("Add your Instagram or LinkedIn. Only the host sees it.");
+  await expect(page.getByLabel("Instagram handle")).toBeFocused();
+  await page.getByLabel("Instagram handle").fill("instagram.com/Payer.Person/");
+  await page.getByRole("button", { name: "Request to join" }).dblclick();
+  await expect(page.getByText(/Waiting for \S+ to approve/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Meet your host" })).toContainText("Verified host");
+  await expect(page.getByRole("link", { name: /^See .+\'s profile$/ })).toHaveAttribute("href", /\/hosts\/0{8}-/);
+  await expect(page.getByRole("heading", { name: "What to expect" })).toBeVisible();
+  await expect(page.getByTestId("venue")).toHaveCount(0);
+  expect(await page.content()).not.toMatch(/upi:\/\/|hana\.test@okaxis|Address Pay night/);
+  expect((await requestRow(event.id, name)).requests).toHaveLength(1);
+  expect(await outboxCount(name, "request_received")).toBe(1);
+  await waitForEmail(email, "Request sent");
   await noSeriousAxe(page);
 
-  const reference = `5${String(Date.now()).slice(-11)}`;
-  await page.getByLabel("UPI reference (12 digits)").fill(`${reference.slice(0, 4)} ${reference.slice(4)}`);
-  await page.getByLabel("Your favourite dish?").fill("Rajma chawal");
-  await page.getByRole("button", { name: "Send request" }).click();
-  await expect(page.getByText("Request sent. Waiting for Hana.")).toBeVisible();
+  // Step 2: the host sees the answer and the link, and approves (holds a seat).
+  const host = await hostTab(browser, event.id);
+  const requests = host.getByRole("region", { name: /^Requests/ });
+  await expect(requests).toContainText("Rajma chawal");
+  await expect(requests.getByRole("link", { name: "@payer.person on Instagram" })).toHaveAttribute("href", "https://instagram.com/payer.person");
+  await expect(host.getByRole("region", { name: /Payment to check/ }).getByRole("heading")).toContainText("0");
+  await host.getByRole("button", { name: `Approve ${name}` }).dblclick();
+  const awaiting = host.getByRole("region", { name: /awaiting payment/ });
+  await expect(awaiting).toContainText(name);
+  await expect(awaiting).toContainText("Approved under an hour ago");
+  expect(await outboxCount(name, "approved_pay")).toBe(1);
+  const approvedMail = await waitForEmail(email, "You're approved");
+  expect(approvedMail.text).toContain("Pay ₹800 to lock your seat");
+
+  // Step 3: the guest pays (touch screen: app buttons) and sends proof.
   await page.reload();
-  await expect(page.getByText("Request sent. Waiting for Hana.")).toBeVisible();
+  await expect(page.getByText("You're approved!")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pay ₹800" })).toBeVisible();
+  await expect(page.getByText(/Pay within 24 hours or \S+ may release your seat/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Pay in GPay" })).toHaveAttribute("href", /^upi:\/\/pay\?pa=hana\.test%40okaxis&pn=Hana&am=800\.00/);
+  await page.getByLabel("UPI reference (12 digits)").fill("12345");
+  await page.getByRole("button", { name: "Send payment" }).click();
+  await expect(page.locator("#reference-error")).toHaveText("A UPI reference is 12 digits.");
+  const reference = ref12(5);
+  await page.getByLabel("UPI reference (12 digits)").fill(`${reference.slice(0, 4)} ${reference.slice(4)}`);
+  await page.getByRole("button", { name: "Send payment" }).dblclick();
+  await expect(page.getByText(/Payment sent\. \S+ will confirm shortly\./)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/Payment sent\. \S+ will confirm shortly\./)).toBeVisible();
+  expect(await outboxCount("Hana", "payment_submitted")).toBeGreaterThan(0);
+  await noSeriousAxe(page);
 
-  const { requests, payments } = await requestRow(event.id, name);
-  expect(requests).toHaveLength(1);
-  expect(requests[0].status).toBe("requested");
-  expect(requests[0].answer).toBe("Rajma chawal");
+  // Step 4: the host checks the reference and confirms.
+  await host.reload();
+  const toCheck = host.getByRole("region", { name: /Payment to check/ });
+  await expect(toCheck).toContainText(reference);
+  await toCheck.getByRole("button", { name: "Confirm payment" }).dblclick();
+  await expect(host.getByRole("region", { name: /^In/ })).toContainText(name);
+  const inMail = await waitForEmail(email, "You're in");
+  expect(inMail.text).toContain(`Venue Pay night`);
+  expect(await outboxCount(name, "you_are_in")).toBe(1);
+  const { requests: rows, payments } = await requestRow(event.id, name);
+  expect(rows[0]).toMatchObject({ status: "in", approved_by: "host" });
   expect(payments).toHaveLength(1);
-  expect(payments[0]).toMatchObject({ amount_paise: 80000, status: "pending", upi_reference: reference });
+  expect(payments[0]).toMatchObject({ status: "paid", confirmed_by: "host", upi_reference: reference, amount_paise: 80000 });
 
-  const received = await waitForEmail(email, "Request sent");
-  expect(received.from).toBe("huco <hello@huco.space>");
-  expect(received.text).toContain("Hana");
-  expect(received.text).not.toContain("{{");
-  const forHost = await waitForEmail("hana@huco.test", `New request for ${await titleOf(event.id)}`);
-  expect(forHost.text).toContain(name);
-  expect(forHost.text).toContain(reference);
+  await page.reload();
+  await expect(page.getByText("You're in", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("venue")).toContainText("Address Pay night");
+
+  // Every step left its analytics row.
+  const { data: events } = await admin().from("analytics_events").select("name").in("user_id", [await userId(name), await userId("Hana")]);
+  const names = new Set((events ?? []).map((e) => e.name));
+  for (const n of ["socials_saved", "request_sent", "request_approved", "payment_submitted", "payment_confirmed"]) expect(names, n).toContain(n);
+  await noSeriousAxe(host);
 });
 
-async function titleOf(id: string): Promise<string> {
-  const { data } = await admin().from("events").select("title").eq("id", id).single();
-  return data!.title as string;
-}
-
-test("a screenshot alone is enough proof", async ({ page }) => {
+test("proof: a screenshot alone is enough; a reused reference and a wrong file get inline errors", async ({ browser }) => {
   const event = await createEvent({ title: `Shot night ${uid()}`, pricePaise: 50000 });
-  const name = `Shot${uid()}`;
-  await signUp(page, uniqueEmail("shot"), name, `/e/${event.code}`);
-  await page.locator("#screenshot").setInputFiles({ name: "paid.png", mimeType: "image/png", buffer: PNG });
-  await expect(page.getByRole("img", { name: "Your payment screenshot" })).toBeVisible();
-  await page.getByRole("button", { name: "Send request" }).click();
-  await expect(page.getByText("Request sent. Waiting for Hana.")).toBeVisible();
-  const { payments } = await requestRow(event.id, name);
+  const a = await requester(browser, event.code, "shota");
+  const b = await requester(browser, event.code, "shotb");
+  await admin().from("requests").update({ status: "approved_unpaid", approved_by: "host", approved_at: new Date().toISOString() }).eq("event_id", event.id);
+
+  await a.page.reload();
+  await a.page.locator("#screenshot").setInputFiles({ name: "paid.png", mimeType: "image/png", buffer: PNG });
+  await expect(a.page.getByRole("img", { name: "Your payment screenshot" })).toBeVisible();
+  await a.page.getByRole("button", { name: "Send payment" }).click();
+  await expect(a.page.getByText(/Payment sent/)).toBeVisible();
+  const { payments } = await requestRow(event.id, a.name);
   expect(payments[0].upi_reference).toBeNull();
   expect(payments[0].screenshot_path).toMatch(new RegExp(`^${event.id}/[0-9a-f-]{36}/`));
+  // Correcting the proof: add a reference to the same payment.
+  const reference = ref12(6);
+  await a.page.getByText("Fix your reference or screenshot").click();
+  await a.page.getByLabel("UPI reference (12 digits)").fill(reference);
+  await a.page.getByRole("button", { name: "Send corrected payment" }).click();
+  await expect.poll(async () => (await requestRow(event.id, a.name)).payments[0].upi_reference).toBe(reference);
+
+  await b.page.reload();
+  await b.page.locator("#screenshot").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
+  await expect(b.page.locator("#screenshot-error")).toHaveText("Use a JPG, PNG or WebP image.");
+  await b.page.locator("#screenshot").setInputFiles({ name: "big.png", mimeType: "image/png", buffer: Buffer.alloc(5 * 1024 * 1024 + 1) });
+  await expect(b.page.locator("#screenshot-error")).toHaveText("That image is over 5 MB. Use a smaller screenshot.");
+  await b.page.getByLabel("UPI reference (12 digits)").fill(reference);
+  await b.page.getByRole("button", { name: "Send payment" }).click();
+  await expect(b.page.locator("#reference-error")).toHaveText(/already used for this event/);
+  expect((await requestRow(event.id, b.name)).requests[0].status).toBe("approved_unpaid");
 });
 
-test("a free event with approval off lets people in at once, up to capacity", async ({ page, browser }) => {
+test("decline before any payment is kind; release asks first after a payment was sent", async ({ browser }) => {
+  const event = await createEvent({ title: `Decide night ${uid()}`, pricePaise: 80000 });
+  const skip = await requester(browser, event.code, "skip");
+  const keep = await requester(browser, event.code, "keep");
+  const host = await hostTab(browser, event.id);
+
+  await host.getByRole("button", { name: `Decline ${skip.name}` }).click();
+  await expect(host.getByText(`Declined or released (1)`)).toBeVisible();
+  const declined = await waitForEmail(skip.email, "About");
+  expect(declined.text).toContain("Thank you for asking");
+  expect(declined.text).not.toMatch(/refund/i);
+  await skip.page.reload();
+  await expect(skip.page.getByText(/couldn\'t fit you in this time\./)).toBeVisible();
+
+  await host.getByRole("button", { name: `Approve ${keep.name}` }).click();
+  await expect(host.getByRole("region", { name: /awaiting payment/ })).toContainText(keep.name);
+  await keep.page.reload();
+  await keep.page.getByLabel("UPI reference (12 digits)").fill(ref12(7));
+  await keep.page.getByRole("button", { name: "Send payment" }).click();
+  await expect(keep.page.getByText(/Payment sent/)).toBeVisible();
+
+  await host.reload();
+  await host.getByRole("region", { name: /Payment to check/ }).getByRole("button", { name: "Release seat" }).click();
+  const dialog = host.getByRole("dialog");
+  await expect(dialog).toContainText(`You didn't find ₹800 from ${keep.name} in your UPI app?`);
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  expect((await requestRow(event.id, keep.name)).requests[0].status).toBe("payment_submitted");
+  await host.getByRole("region", { name: /Payment to check/ }).getByRole("button", { name: "Release seat" }).click();
+  await host.getByRole("dialog").getByRole("button", { name: "Release seat" }).click();
+  await expect(host.getByText(`Declined or released (2)`)).toBeVisible();
+  const released = await waitForEmail(keep.email, "Your seat at");
+  expect(released.text).not.toMatch(/refund/i);
+  expect(released.text).not.toMatch(/@/);
+  const { requests, payments } = await requestRow(event.id, keep.name);
+  expect(requests[0].status).toBe("released");
+  expect(payments[0].status).toBe("void");
+  await keep.page.reload();
+  await expect(keep.page.getByText(/released your seat/)).toBeVisible();
+  await expect(keep.page.getByRole("button", { name: "Send payment" })).toHaveCount(0);
+  await noSeriousAxe(host);
+});
+
+test("two host tabs approving the last seat at once: one wins, the other says it's full", async ({ browser }) => {
+  const event = await createEvent({ title: `Race night ${uid()}`, pricePaise: 80000, capacity: 2 });
+  const a = await requester(browser, event.code, "racea");
+  const b = await requester(browser, event.code, "raceb");
+  const c = await requester(browser, event.code, "racec");
+  const first = await hostTab(browser, event.id);
+  await first.getByRole("button", { name: `Approve ${a.name}` }).click();
+  await expect(first.getByRole("region", { name: /awaiting payment/ })).toContainText(a.name);
+
+  const tabs = await Promise.all([hostTab(browser, event.id), hostTab(browser, event.id)]);
+  await Promise.all([
+    tabs[0].getByRole("button", { name: `Approve ${b.name}` }).click(),
+    tabs[1].getByRole("button", { name: `Approve ${c.name}` }).click(),
+  ]);
+  const db = admin();
+  await expect.poll(async () => (await db.from("requests").select("id").eq("event_id", event.id).eq("status", "approved_unpaid")).data?.length).toBe(2);
+  await new Promise((r) => setTimeout(r, 1500));
+  expect((await db.from("requests").select("id").eq("event_id", event.id).eq("status", "approved_unpaid")).data?.length).toBe(2);
+  await expect
+    .poll(async () => (await tabs[0].getByText("The event is full.").count()) + (await tabs[1].getByText("The event is full.").count()))
+    .toBeGreaterThan(0);
+});
+
+test("a stale tab names what happened and changes nothing", async ({ browser }) => {
+  const event = await createEvent({ title: `Stale night ${uid()}`, pricePaise: 80000 });
+  const guest = await requester(browser, event.code, "stale");
+  await admin().from("requests").update({ status: "approved_unpaid", approved_by: "host", approved_at: new Date().toISOString() }).eq("event_id", event.id);
+  await guest.page.reload();
+  await guest.page.getByLabel("UPI reference (12 digits)").fill(ref12(8));
+  await guest.page.getByRole("button", { name: "Send payment" }).click();
+  await expect(guest.page.getByText(/Payment sent/)).toBeVisible();
+
+  const [a, b] = await Promise.all([hostTab(browser, event.id), hostTab(browser, event.id)]);
+  await a.getByRole("region", { name: /Payment to check/ }).getByRole("button", { name: "Release seat" }).click();
+  await a.getByRole("dialog").getByRole("button", { name: "Release seat" }).click();
+  await expect(a.getByText("Declined or released (1)")).toBeVisible();
+  await b.getByRole("button", { name: "Confirm payment" }).click();
+  await expect(b.getByText(`${guest.name}'s seat was already released.`)).toBeVisible();
+  expect((await requestRow(event.id, guest.name)).requests[0].status).toBe("released");
+});
+
+test("free with approval off: in at once, up to capacity; links stay private from other guests", async ({ page, browser }) => {
   const event = await createEvent({ title: `Free walk ${uid()}`, pricePaise: 0, approval: "auto", capacity: 2 });
   const email = uniqueEmail("walker");
-  await signUp(page, email, `Walker${uid()}`, `/e/${event.code}`);
-  await page.getByRole("button", { name: "Send request" }).click();
+  const name = `Walker${uid()}`;
+  await signUp(page, email, name, `/e/${event.code}`);
+  // The first walker has private links and a weekends line.
+  const id = await userId(name);
+  await admin().from("member_contacts").upsert({ user_id: id, instagram: "secret.walker", linkedin: "https://www.linkedin.com/in/secret-walker" });
+  await admin().from("profiles").update({ weekends: "On a long walk" }).eq("user_id", id);
+  await expect(page.getByLabel("Instagram handle")).toHaveCount(0); // free events ask for no link
+  await page.getByRole("button", { name: "Request to join" }).click();
   await expect(page.getByText("You're in", { exact: true })).toBeVisible();
-  await expect(page.getByText("Address Free walk", { exact: false })).toBeVisible();
   const inEmail = await waitForEmail(email, "You're in");
-  expect(inEmail.text).toContain(`Address ${await titleOf(event.id)}`);
+  expect(inEmail.text).toContain("Address Free walk");
 
   const second = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p2 = await second.newPage();
+  const responses: string[] = [];
+  p2.on("response", async (r) => {
+    if (r.url().includes("localhost")) responses.push(await r.text().catch(() => ""));
+  });
   await signUp(p2, uniqueEmail("walker2"), `Walkertwo${uid()}`, `/e/${event.code}`);
-  await p2.getByRole("button", { name: "Send request" }).click();
-  await expect(p2.getByText("You're in", { exact: true })).toBeVisible();
+  await p2.getByRole("button", { name: "Request to join" }).click();
   await expect(p2.getByRole("heading", { name: "Who's going" })).toBeVisible();
+  const going = p2.getByRole("region", { name: "Who's going" });
+  await expect(going).toContainText(name);
+  await expect(going).toContainText("Weekends: On a long walk");
+  await p2.reload();
+  const html = await p2.content();
+  expect(html).not.toContain("secret.walker");
+  expect(html).not.toContain("secret-walker");
+  expect(responses.join("\n")).not.toMatch(/secret[.-]walker/);
 
   const third = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p3 = await third.newPage();
@@ -121,43 +294,20 @@ test("a free event with approval off lets people in at once, up to capacity", as
   await expect(p3.getByText("All spots are taken.")).toBeVisible();
 });
 
-test("the host approves one request and declines another after refunding", async ({ page, browser }) => {
-  const event = await createEvent({ title: `Decide night ${uid()}`, pricePaise: 80000 });
-  const people: { email: string; name: string }[] = [];
-  for (const tag of ["keep", "skip"]) {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    const p = await ctx.newPage();
-    const person = { email: uniqueEmail(tag), name: `${tag === "keep" ? "Keep" : "Skip"}${uid()}` };
-    await signUp(p, person.email, person.name, `/e/${event.code}`);
-    await p.getByLabel("UPI reference (12 digits)").fill(`${tag === "keep" ? 6 : 7}${String(Date.now()).slice(-11)}`);
-    await p.getByRole("button", { name: "Send request" }).click();
-    await expect(p.getByText("Request sent. Waiting for Hana.")).toBeVisible();
-    people.push(person);
-    await ctx.close();
-  }
-  const [keep, skip] = people;
-
-  await signInAs(page, "hana@huco.test", `/host/events/${event.id}`);
-  await page.getByRole("button", { name: `Approve ${keep.name}` }).click();
-  await expect(page.getByRole("region", { name: /Going/ })).toContainText(keep.name);
-  const inEmail = await waitForEmail(keep.email, "You're in");
-  expect(inEmail.text).toContain(`Venue ${await titleOf(event.id)}`);
-  expect((await requestRow(event.id, keep.name)).payments[0]).toMatchObject({ status: "paid", confirmed_by: "host" });
-
-  await page.getByRole("button", { name: `Decline ${skip.name}` }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText(`Refunded ₹800 to ${skip.name}?`);
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  expect((await requestRow(event.id, skip.name)).requests[0].status).toBe("requested");
-  await page.getByRole("button", { name: `Decline ${skip.name}` }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Yes, decline" }).click();
-  await expect(page.getByRole("button", { name: `Decline ${skip.name}` })).toHaveCount(0);
-  const declined = await waitForEmail(skip.email, "About");
-  expect(declined.text).toContain("refunded you ₹800");
-  const { requests, payments } = await requestRow(event.id, skip.name);
-  expect(requests[0].status).toBe("declined");
-  expect(payments[0].status).toBe("refunded");
-  await noSeriousAxe(page);
+test("free with approval on: approve is straight in", async ({ browser }) => {
+  const event = await createEvent({ title: `Free chess ${uid()}`, pricePaise: 0, approval: "host" });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const guest = await ctx.newPage();
+  const email = uniqueEmail("chess");
+  const name = `Chess${uid()}`;
+  await signUp(guest, email, name, `/e/${event.code}`);
+  await guest.getByRole("button", { name: "Request to join" }).click();
+  await expect(guest.getByText(/Waiting for \S+ to approve/)).toBeVisible();
+  const host = await hostTab(browser, event.id);
+  await host.getByRole("button", { name: `Approve ${name}` }).click();
+  await expect(host.getByRole("region", { name: /^In/ })).toContainText(name);
+  await waitForEmail(email, "You're in");
+  expect(await outboxCount(name, "approved_pay")).toBe(0);
 });
 
 test("full and past events say so; the flush endpoint needs its secret", async ({ page, request }) => {
@@ -178,76 +328,4 @@ test("the welcome email goes out on its own after first run (B2)", async ({ page
   await signUp(page, email, name, "/events");
   const welcome = await waitForEmail(email, "Welcome to huco");
   expect(welcome.subject).toBe(`Welcome to huco, ${name}`);
-});
-
-test("two hosts' tabs approving the last spot at once leave one in (criterion 8)", async ({ browser }) => {
-  const event = await createEvent({ title: `Race night ${uid()}`, pricePaise: 80000, capacity: 3 });
-  const names: string[] = [];
-  for (const [i, tag] of ["racea", "raceb", "racec"].entries()) {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    const p = await ctx.newPage();
-    const name = `${tag}${uid()}`;
-    await signUp(p, uniqueEmail(tag), name, `/e/${event.code}`);
-    await p.getByLabel("UPI reference (12 digits)").fill(`${i + 1}${String(Date.now()).slice(-11)}`);
-    await p.getByRole("button", { name: "Send request" }).click();
-    await expect(p.getByText("Request sent. Waiting for Hana.")).toBeVisible();
-    names.push(name);
-    await ctx.close();
-  }
-  const db = admin();
-  // One person in, then capacity 2 (the service role): one spot left, two people waiting.
-  const host = await browser.newContext();
-  const first = await host.newPage();
-  await signInAs(first, "hana@huco.test", `/host/events/${event.id}`);
-  await first.getByRole("button", { name: `Approve ${names[0]}` }).click();
-  await expect(first.getByRole("region", { name: /Going/ })).toContainText(names[0]);
-  const { error } = await db.from("events").update({ capacity: 2 }).eq("id", event.id);
-  expect(error).toBeNull();
-
-  const tabs = await Promise.all(
-    [0, 1].map(async () => {
-      const ctx = await browser.newContext();
-      const p = await ctx.newPage();
-      await signInAs(p, "hana@huco.test", `/host/events/${event.id}`);
-      return p;
-    }),
-  );
-  await Promise.all([
-    tabs[0].getByRole("button", { name: `Approve ${names[1]}` }).click(),
-    tabs[1].getByRole("button", { name: `Approve ${names[2]}` }).click(),
-  ]);
-  await expect
-    .poll(async () => (await db.from("requests").select("id").eq("event_id", event.id).eq("status", "in")).data?.length)
-    .toBe(2);
-  await new Promise((r) => setTimeout(r, 1500));
-  expect((await db.from("requests").select("id").eq("event_id", event.id).eq("status", "in")).data?.length).toBe(2);
-  // The tab that lost says so instead of failing silently.
-  await expect
-    .poll(async () => (await tabs[0].getByText("The event is full.").count()) + (await tabs[1].getByText("The event is full.").count()))
-    .toBeGreaterThan(0);
-});
-
-test("a decline in a stale tab says the guest is already in (B3)", async ({ browser }) => {
-  const event = await createEvent({ title: `Stale night ${uid()}`, pricePaise: 80000 });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  const guest = await ctx.newPage();
-  const name = `Stale${uid()}`;
-  await signUp(guest, uniqueEmail("stale"), name, `/e/${event.code}`);
-  await guest.getByLabel("UPI reference (12 digits)").fill(`4${String(Date.now()).slice(-11)}`);
-  await guest.getByRole("button", { name: "Send request" }).click();
-  await expect(guest.getByText("Request sent. Waiting for Hana.")).toBeVisible();
-
-  const [a, b] = await Promise.all(
-    [0, 1].map(async () => {
-      const c = await browser.newContext();
-      const p = await c.newPage();
-      await signInAs(p, "hana@huco.test", `/host/events/${event.id}`);
-      return p;
-    }),
-  );
-  await a.getByRole("button", { name: `Approve ${name}` }).click();
-  await expect(a.getByRole("region", { name: /Going/ })).toContainText(name);
-  await b.getByRole("button", { name: `Decline ${name}` }).click();
-  await b.getByRole("dialog").getByRole("button", { name: "Yes, decline" }).click();
-  await expect(b.getByText(/Already approved in another tab: they're in/)).toBeVisible();
 });

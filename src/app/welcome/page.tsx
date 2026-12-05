@@ -54,9 +54,13 @@ export default async function WelcomePage({ searchParams }: { searchParams: { ne
         mode="welcome"
         userId={user.id}
         next={next}
+        host={profile.isHost ? { bio: profile.bio ?? "", showInstagram: profile.showInstagram } : undefined}
         initial={{
           name: profile.name ?? givenName,
           hook: profile.hook ?? "",
+          weekends: profile.weekends ?? "",
+          instagram: profile.instagram ?? "",
+          linkedin: profile.linkedin ?? "",
           photoPath: profile.photoPath,
           photoUrl: profile.photoUrl,
         }}

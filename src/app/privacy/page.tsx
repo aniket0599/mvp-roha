@@ -9,7 +9,7 @@ const EMAIL = <TextLink href="mailto:hello@huco.space">hello@huco.space</TextLin
 
 const summary = [
   "We collect your name and email from Google, the profile you fill in, your event requests and the payment proof you give a host.",
-  "People at your events see your name, photo, one interesting thing and your show-ups. Never your email or phone.",
+  "People at your events see your name, photo, pitch and show-ups. Never your email, phone, Instagram or LinkedIn; only the host of an event you request sees your Instagram or LinkedIn.",
   "huco never takes your money. You pay hosts directly by UPI.",
   "We don't sell your data, show you ads or use your data to train AI.",
   <>Email {EMAIL} to see, fix or delete your data.</>,
@@ -44,7 +44,11 @@ const sections: LegalSectionDef[] = [
       <LegalList>
         <li>From Google sign-in: your name, email address and profile photo.</li>
         <li>Technical data: our sign-in and hosting providers record your IP address and browser type, to keep accounts secure and the service running.</li>
-        <li>Your profile: the name and photo you choose, one interesting thing about you, and your confirmation that you are 18 or over.</li>
+        <li>
+          Your profile: the name and photo you choose, your one-line pitch, an optional &ldquo;Find me on weekends&rdquo; line, and your
+          confirmation that you are 18 or over.
+        </li>
+        <li>Your Instagram handle and LinkedIn profile link, if you add them. At least one is needed to request a paid event.</li>
         <li>Event requests, and your answers to a host&apos;s question.</li>
         <li>For paid events: the 12-digit UPI reference or the payment screenshot you give as proof.</li>
         <li>Attendance: which events you were approved for and turned up to, which make up your show-ups and streaks.</li>
@@ -107,10 +111,15 @@ const sections: LegalSectionDef[] = [
     body: (
       <LegalList>
         <li>
-          People going to the same events as you see your name, photo, one interesting thing, your show-ups, streaks and Regular badge,
+          People going to the same events as you see your name, photo, pitch, weekends line, your show-ups, streaks and Regular badge,
           and that you&apos;re going.
         </li>
         <li>A host sees your request, your answers and your payment proof for their own events.</li>
+        <li>
+          Your Instagram and LinkedIn are seen only by you, huco, and the host of an event you&apos;ve requested, so they can decide on
+          your request. Other members never see them.
+        </li>
+        <li>A host may choose to show their own Instagram on their public host profile.</li>
         <li>The venue address is shown only to people the host has let in.</li>
         <li>We never show your email address, phone number or social handles to other members.</li>
       </LegalList>

@@ -43,7 +43,7 @@ update public.payments set status = 'paid' where request_id = 'a0000000-0000-000
 select throws_ok($$insert into public.waves (event_id, from_id, to_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000003')$$,
   '23514', null, 'Tara cannot wave (not checked in)');
 reset role;
-select is((select status::text from public.requests where id = 'a0000000-0000-0000-0000-000000000005'), 'approved', 'Tara cannot set her own request to in');
+select is((select status::text from public.requests where id = 'a0000000-0000-0000-0000-000000000005'), 'approved_unpaid', 'Tara cannot set her own request to in');
 select is((select status::text from public.payments where request_id = 'a0000000-0000-0000-0000-000000000005'), 'pending', 'Tara cannot mark herself paid');
 
 -- ── Ravi waves back: one connection ──
@@ -69,7 +69,7 @@ reset role;
 
 -- ── Payments: flat price; a reference can't be used twice on one event (sprint 03) ──
 insert into public.requests (id, event_id, user_id, status) values
-  ('b0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000006', 'approved'),
+  ('b0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000006', 'approved_unpaid'),
   ('b0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000006', 'requested');
 select throws_ok($$insert into public.payments (request_id, event_id, amount_paise, upi_reference) values ('b0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000009', 80000, '433118265907')$$,
   '23505', null, 'Maya''s E9 reference can''t be used again on E9');
@@ -91,12 +91,12 @@ reset role;
 select is((select status::text from public.requests where id = 'a0000000-0000-0000-0000-000000000095'), 'requested', 'Omar cannot approve an E9 request');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 set local role authenticated;
-update public.payments set status = 'paid' where request_id = 'a0000000-0000-0000-0000-000000000095';
-select is((select status::text from public.payments where request_id = 'a0000000-0000-0000-0000-000000000095'), 'pending', 'Hana cannot mark a payment paid directly');
-update public.requests set status = 'in' where id = 'a0000000-0000-0000-0000-000000000095';
+update public.payments set status = 'paid' where request_id = 'a0000000-0000-0000-0000-000000000094';
+select is((select status::text from public.payments where request_id = 'a0000000-0000-0000-0000-000000000094'), 'pending', 'Hana cannot mark a payment paid directly');
+update public.requests set status = 'in' where id = 'a0000000-0000-0000-0000-000000000094';
 reset role;
-select results_eq($$select r.status::text, p.status::text, r.approved_by::text from public.requests r join public.payments p on p.request_id = r.id where r.id = 'a0000000-0000-0000-0000-000000000095'$$,
-  $$values ('in', 'paid', 'host')$$, 'Hana approves Tara: in, paid, by host');
+select results_eq($$select r.status::text, p.status::text, r.approved_by::text from public.requests r join public.payments p on p.request_id = r.id where r.id = 'a0000000-0000-0000-0000-000000000094'$$,
+  $$values ('in', 'paid', 'host')$$, 'Hana confirms Ravi''s payment: in, paid, by host');
 
 -- ── Hosts check in and message only people who are in (B6) ──
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
@@ -147,7 +147,7 @@ select results_eq($$select is_host, name from public.profiles where user_id = '0
 -- ── member_contacts ──
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
 set local role authenticated;
-select lives_ok($$insert into public.member_contacts (user_id, phone) values ('00000000-0000-0000-0000-000000000004', '+91 98100 00004')$$, 'Ravi adds his own phone');
+select lives_ok($$insert into public.member_contacts (user_id, phone) values ('00000000-0000-0000-0000-000000000004', '+91 98100 00004') on conflict (user_id) do update set phone = excluded.phone$$, 'Ravi adds his own phone');
 select lives_ok($$update public.member_contacts set whatsapp_opt_in = true where user_id = '00000000-0000-0000-0000-000000000004'$$, 'Ravi updates it');
 select is((select whatsapp_opt_in from public.member_contacts where user_id = '00000000-0000-0000-0000-000000000004'), true, 'Ravi reads it back');
 select throws_ok($$insert into public.member_contacts (user_id, phone) values ('00000000-0000-0000-0000-000000000005', '+91 98100 00005')$$, '42501', null, 'Ravi cannot add Tara''s phone');

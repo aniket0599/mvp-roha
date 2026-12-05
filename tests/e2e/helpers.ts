@@ -44,7 +44,7 @@ export async function signUp(page: Page, email: string, name: string, next = "/e
   await signIn(page, email, next, "/welcome");
   await page.getByRole("button", { name: "I'm 18 or older" }).click();
   await page.getByLabel("First name").fill(name);
-  await page.getByLabel("One interesting thing about you").fill("Plays the ukulele badly");
+  await page.getByLabel("Your one-line pitch").fill("Plays the ukulele badly");
   await page.getByRole("button", { name: "Done" }).click();
   await page.waitForURL((url) => url.pathname === next);
 }

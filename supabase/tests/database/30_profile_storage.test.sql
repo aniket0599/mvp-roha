@@ -17,8 +17,8 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 set local role authenticated;
 select throws_ok($$update public.profiles set name = '   ' where user_id = '00000000-0000-0000-0000-000000000009'$$, '23514', null, 'blank name rejected');
 select throws_ok($$update public.profiles set name = repeat('a', 41) where user_id = '00000000-0000-0000-0000-000000000009'$$, '23514', null, '41-character name rejected');
-select throws_ok($$update public.profiles set hook = repeat('a', 141) where user_id = '00000000-0000-0000-0000-000000000009'$$, '23514', null, '141-character hook rejected');
-select lives_ok($$update public.profiles set name = repeat('a', 40), hook = repeat('b', 140) where user_id = '00000000-0000-0000-0000-000000000009'$$, '40 and 140 accepted');
+select throws_ok($$update public.profiles set hook = repeat('a', 91) where user_id = '00000000-0000-0000-0000-000000000009'$$, '23514', null, '91-character pitch rejected (sprint 05: 90)');
+select lives_ok($$update public.profiles set name = repeat('a', 40), hook = repeat('b', 90) where user_id = '00000000-0000-0000-0000-000000000009'$$, '40 and 90 accepted');
 select throws_ok($$update public.profiles set photo_path = '00000000-0000-0000-0000-000000000003/x.jpg' where user_id = '00000000-0000-0000-0000-000000000009'$$, '23514', null, 'photo_path cannot point into Maya''s folder');
 select throws_ok($$update public.profiles set photo_path = '../x.jpg' where user_id = '00000000-0000-0000-0000-000000000009'$$, '23514', null, 'photo_path cannot escape the folder');
 select lives_ok($$update public.profiles set photo_path = '00000000-0000-0000-0000-000000000009/a.webp' where user_id = '00000000-0000-0000-0000-000000000009'$$, 'own folder accepted');

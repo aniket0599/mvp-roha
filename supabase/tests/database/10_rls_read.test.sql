@@ -48,10 +48,10 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000005","role":"authenticated"}', true);
 set local role authenticated;
 select set_eq('select id::text from public.requests', array['a0000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000015', 'a0000000-0000-0000-0000-000000000095'], 'Tara: only her own requests');
-select set_eq('select request_id::text from public.payments', array['a0000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000095'], 'Tara: only her own payments');
+select set_eq('select request_id::text from public.payments', array['a0000000-0000-0000-0000-000000000005'], 'Tara: only her own payments');
 select is((select count(*) from public.event_private where event_id = 'e0000000-0000-0000-0000-000000000001')::int, 0, 'Tara: no E1 venue/UPI before she is in');
 select is((select count(*) from public.event_guests)::int, 0, 'Tara: no guest list before she is in');
-select is((select count(*) from public.member_contacts)::int, 0, 'Tara: no contact rows (she has none)');
+select set_eq('select user_id::text from public.member_contacts', array['00000000-0000-0000-0000-000000000005'], 'Tara: only her own contact row');
 select set_eq('select user_id::text from public.profiles', array['00000000-0000-0000-0000-000000000005'], 'Tara: no other attendee profiles before she is in (B3)');
 select is((select count(*) from public.member_standing where user_id <> '00000000-0000-0000-0000-000000000005')::int, 0, 'Tara: no other attendee standing before she is in (B3)');
 reset role;
@@ -94,12 +94,16 @@ set local role authenticated;
 select set_eq('select id::text from public.requests',
   array['a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000007', 'a0000000-0000-0000-0000-000000000043', 'a0000000-0000-0000-0000-000000000053', 'a0000000-0000-0000-0000-000000000093', 'a0000000-0000-0000-0000-000000000094', 'a0000000-0000-0000-0000-000000000095', 'a0000000-0000-0000-0000-000000000107'],
   'Hana: every C1 request, none of C2');
-select is((select count(*) from public.payments)::int, 7, 'Hana: all E1 and E9 payments');
+select is((select count(*) from public.payments)::int, 6, 'Hana: all E1 and E9 payments');
 select is((select count(*) from public.payments where event_id = 'e0000000-0000-0000-0000-000000000003')::int, 0, 'Hana: no E3 payments');
 select set_eq('select event_id::text from public.event_private', array['e0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000009', 'e0000000-0000-0000-0000-000000000010'], 'Hana: her own events'' private details only');
 select ok((select count(*) from public.profiles where user_id in ('00000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-000000000007')) = 4, 'Hana: reads her requesters'' profiles');
 select is((select count(*) from public.events where id = 'e0000000-0000-0000-0000-000000000002')::int, 1, 'Hana: sees her draft E2');
-select is((select count(*) from public.member_contacts)::int, 0, 'Hana: reads no contact rows, not even her guests''');
+-- Sprint 05 (5 Dec): a host reads the social links of people who requested her events, and no one else's.
+select set_eq('select user_id::text from public.requester_links where user_id <> auth.uid()',
+  array['00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000005'],
+  'Hana: reads links only of people who requested her events (Ravi, Tara; Maya and Ben have none)');
+select is((select count(*) from public.member_contacts where user_id <> auth.uid())::int, 0, 'Hana: the contacts table itself stays owner-only');
 reset role;
 
 -- ── Omar (host of C2) ──

@@ -242,4 +242,25 @@ insert into public.requests (id, event_id, user_id, status, approved_by, approve
   ('a0000000-0000-0000-0000-000000000114', 'e0000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000004', 'in', 'host', now() - interval '1 day'),
   ('a0000000-0000-0000-0000-000000000117', 'e0000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000007', 'in', 'host', now() - interval '1 day');
 
+-- ─── Sprint 05 additions (approve first, then pay) ─────────────────────────
+--   Tara E1: approved_unpaid (her old pending E1 payment stays). Tara E9: requested, no
+--   payment. Ravi E9: payment_submitted (screenshot from seed:storage).
+--   Social links: Ravi and Tara. Hana shows her Instagram on her host profile; Omar has one
+--   but keeps it hidden. Hana has a bio; Maya has a weekends line.
+
+update public.requests set status = 'approved_unpaid' where id = 'a0000000-0000-0000-0000-000000000005';
+delete from public.payments where request_id = 'a0000000-0000-0000-0000-000000000095';
+update public.requests set status = 'payment_submitted', approved_by = 'host', approved_at = now() - interval '1 hour'
+where id = 'a0000000-0000-0000-0000-000000000094';
+
+insert into public.member_contacts (user_id, instagram, linkedin) values
+  ('00000000-0000-0000-0000-000000000004', null, 'https://www.linkedin.com/in/ravi-test'),
+  ('00000000-0000-0000-0000-000000000005', 'tara.reads', 'https://www.linkedin.com/in/tara-k'),
+  ('00000000-0000-0000-0000-000000000001', 'hana.hosts', null),
+  ('00000000-0000-0000-0000-000000000002', 'omar.plays', null);
+
+update public.profiles set bio = 'Supper clubs in Sector 29: long tables, new people.', show_instagram = true
+where user_id = '00000000-0000-0000-0000-000000000001';
+update public.profiles set weekends = 'At a Sector 29 bookshop' where user_id = '00000000-0000-0000-0000-000000000003';
+
 delete from public.notification_outbox;

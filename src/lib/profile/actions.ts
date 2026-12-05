@@ -12,7 +12,8 @@ import { isOwnPhotoPath, validateProfile, type ProfileErrors } from "./rules";
 export type SaveState = { status: "idle" } | { status: "error"; errors: ProfileErrors };
 
 /**
- * Saves name, the interesting thing and the photo path. The photo itself was already
+ * Saves name, the one-line pitch, the weekends line, private social links (and, for hosts,
+ * the bio and whether their Instagram shows) and the photo path. The photo itself was already
  * uploaded from the browser into avatars/<user id>/; here we check it is there and
  * remove any other files in the folder so exactly one photo is kept.
  */
@@ -24,7 +25,15 @@ export async function saveProfile(_prev: SaveState, form: FormData): Promise<Sav
   if (!user) redirect("/sign-in");
 
   const mode = form.get("mode") === "edit" ? "edit" : "welcome";
-  const { values, errors } = validateProfile({ name: form.get("name"), hook: form.get("hook") });
+  const { values, errors } = validateProfile({
+    name: form.get("name"),
+    hook: form.get("hook"),
+    weekends: form.get("weekends"),
+    instagram: form.get("instagram"),
+    linkedin: form.get("linkedin"),
+    bio: form.get("bio"),
+    showInstagram: form.get("show_instagram"),
+  });
   const photoPath = String(form.get("photo_path") ?? "") || null;
   if (photoPath && !isOwnPhotoPath(user.id, photoPath)) errors.photo = "That photo didn't upload. Try again.";
 
@@ -35,15 +44,28 @@ export async function saveProfile(_prev: SaveState, form: FormData): Promise<Sav
 
   const { data: before } = await supabase
     .from("profiles")
-    .select("name, hook, photo_path")
+    .select("name, hook, photo_path, is_host")
     .eq("user_id", user.id)
     .maybeSingle();
+  const { data: oldLinks } = await supabase.from("member_contacts").select("instagram, linkedin").eq("user_id", user.id).maybeSingle();
 
+  // Hosts also have a bio and choose whether their Instagram shows on their host profile.
+  const hostFields = before?.is_host ? { bio: values.bio, show_instagram: values.showInstagram } : {};
   const { error } = await supabase
     .from("profiles")
-    .update({ name: values.name, hook: values.hook, photo_path: photoPath })
+    .update({ name: values.name, hook: values.hook, weekends: values.weekends, photo_path: photoPath, ...hostFields })
     .eq("user_id", user.id);
   if (error) return { status: "error", errors: { form: "That didn't save. Check your details and try again." } };
+
+  // Social links are private (member_contacts): saved only when they change.
+  const linksChanged = (oldLinks?.instagram ?? null) !== values.instagram || (oldLinks?.linkedin ?? null) !== values.linkedin;
+  if (linksChanged) {
+    const { error: linkError } = await supabase
+      .from("member_contacts")
+      .upsert({ user_id: user.id, instagram: values.instagram, linkedin: values.linkedin }, { onConflict: "user_id" });
+    if (linkError) return { status: "error", errors: { form: "Your links didn't save. Check them and try again." } };
+    await trackServer(supabase, user.id, "socials_saved", { instagram: Boolean(values.instagram), linkedin: Boolean(values.linkedin) });
+  }
 
   const stale = files.filter((f) => f !== photoPath);
   if (stale.length > 0) await supabase.storage.from(AVATARS).remove(stale);
