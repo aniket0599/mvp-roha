@@ -4,6 +4,7 @@ import { getMyProfile } from "@/lib/profile/server";
 import { safeNext } from "@/lib/routes";
 import { ProfileForm } from "@/components/profile/ProfileForm";
 import { PageViewTracker } from "@/components/PageViewTracker";
+import { LegalAgreement } from "@/components/legal/LegalPage";
 import { confirmAdult, declineAdult } from "./actions";
 
 export const metadata = { title: "Welcome · huco" };
@@ -36,6 +37,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: { ne
               I&apos;m not
             </button>
           </form>
+          <LegalAgreement className="px-6 text-center" />
         </div>
         <PageViewTracker />
       </main>
