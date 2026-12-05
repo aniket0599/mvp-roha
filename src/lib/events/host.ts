@@ -87,6 +87,7 @@ export interface DashboardEvent {
   pricePaise: number;
   capacity: number | null;
   waiting: number;
+  toCheck: number;
   going: number;
 }
 
@@ -112,6 +113,7 @@ export async function loadDashboard(client: SupabaseClient, userId: string): Pro
     pricePaise: e.price_paise,
     capacity: e.capacity,
     waiting: (reqs ?? []).filter((r) => r.event_id === e.id && r.status === "requested").length,
+    toCheck: (reqs ?? []).filter((r) => r.event_id === e.id && r.status === "payment_submitted").length,
     going: (reqs ?? []).filter((r) => r.event_id === e.id && r.status === "in").length,
   }));
   const isPast = (r: DashboardEvent) => r.status !== "draft" && r.startsAt !== null && Date.parse(r.startsAt) < now;
@@ -122,32 +124,53 @@ export async function loadDashboard(client: SupabaseClient, userId: string): Pro
   ];
 }
 
+export type GuestStatus = "requested" | "approved_unpaid" | "payment_submitted" | "in" | "declined" | "released";
+
 export interface RequestRow {
   id: string;
+  status: GuestStatus;
   name: string;
+  /** The one-line pitch. */
   hook: string | null;
+  weekends: string | null;
   photoUrl: string | null;
   answer: string | null;
+  /** The guest's social links, readable only by this event's host (requester_links). */
+  instagram: string | null;
+  linkedin: string | null;
   amountPaise: number | null;
   reference: string | null;
   /** A signed URL (1 hour) to the payment screenshot, for the host only. */
   screenshotUrl: string | null;
+  approvedAt: string | null;
   createdAt: string;
 }
 
-/** Waiting requests (newest first) and the going list, with photo, first name and payment. */
-export async function loadRequests(client: SupabaseClient, eventId: string): Promise<{ waiting: RequestRow[]; going: RequestRow[] }> {
+export interface GuestGroups {
+  requests: RequestRow[];
+  awaitingPayment: RequestRow[];
+  paymentToCheck: RequestRow[];
+  in: RequestRow[];
+  /** Declined or released: history, shown collapsed. */
+  closed: RequestRow[];
+}
+
+/** Everyone who holds or wants a seat, grouped by status (newest first), with what the host needs to decide. */
+export async function loadRequests(client: SupabaseClient, eventId: string): Promise<GuestGroups> {
+  const empty: GuestGroups = { requests: [], awaitingPayment: [], paymentToCheck: [], in: [], closed: [] };
   const { data: reqs } = await client
     .from("requests")
-    .select("id, user_id, status, answer, created_at")
+    .select("id, user_id, status, answer, approved_at, created_at")
     .eq("event_id", eventId)
-    .in("status", ["requested", "in"])
+    .in("status", ["requested", "approved_unpaid", "payment_submitted", "in", "declined", "released"])
     .order("created_at", { ascending: false });
   const list = reqs ?? [];
-  if (list.length === 0) return { waiting: [], going: [] };
-  const [{ data: profiles }, { data: payments }] = await Promise.all([
-    client.from("profiles").select("user_id, name, hook, photo_path").in("user_id", list.map((r) => r.user_id)),
+  if (list.length === 0) return empty;
+  const userIds = list.map((r) => r.user_id as string);
+  const [{ data: profiles }, { data: payments }, { data: links }] = await Promise.all([
+    client.from("profiles").select("user_id, name, hook, weekends, photo_path").in("user_id", userIds),
     client.from("payments").select("request_id, amount_paise, upi_reference, screenshot_path").in("request_id", list.map((r) => r.id)),
+    client.from("requester_links").select("user_id, instagram, linkedin").in("user_id", userIds),
   ]);
   const signed = new Map<string, string>();
   const paths = (profiles ?? []).map((p) => p.photo_path).filter(Boolean) as string[];
@@ -161,26 +184,32 @@ export async function loadRequests(client: SupabaseClient, eventId: string): Pro
     const { data } = await client.storage.from("payment-proofs").createSignedUrls(shotPaths, 3600);
     (data ?? []).forEach((d) => d.path && d.signedUrl && shots.set(d.path, d.signedUrl));
   }
-  const rows = list.map((r) => {
+  const rows: RequestRow[] = list.map((r) => {
     const p = (profiles ?? []).find((x) => x.user_id === r.user_id);
     const pay = (payments ?? []).find((x) => x.request_id === r.id);
+    const l = (links ?? []).find((x) => x.user_id === r.user_id);
     return {
-      status: r.status as string,
-      row: {
-        id: r.id as string,
-        name: (p?.name as string | null) ?? "Someone",
-        hook: (p?.hook as string | null) ?? null,
-        photoUrl: p?.photo_path ? signed.get(p.photo_path) ?? null : null,
-        answer: (r.answer as string | null) ?? null,
-        amountPaise: (pay?.amount_paise as number | undefined) ?? null,
-        reference: (pay?.upi_reference as string | null) ?? null,
-        screenshotUrl: pay?.screenshot_path ? shots.get(pay.screenshot_path as string) ?? null : null,
-        createdAt: r.created_at as string,
-      },
+      id: r.id as string,
+      status: r.status as GuestStatus,
+      name: (p?.name as string | null) ?? "Someone",
+      hook: (p?.hook as string | null) ?? null,
+      weekends: (p?.weekends as string | null) ?? null,
+      photoUrl: p?.photo_path ? signed.get(p.photo_path) ?? null : null,
+      answer: (r.answer as string | null) ?? null,
+      instagram: (l?.instagram as string | null) ?? null,
+      linkedin: (l?.linkedin as string | null) ?? null,
+      amountPaise: (pay?.amount_paise as number | undefined) ?? null,
+      reference: (pay?.upi_reference as string | null) ?? null,
+      screenshotUrl: pay?.screenshot_path ? shots.get(pay.screenshot_path as string) ?? null : null,
+      approvedAt: (r.approved_at as string | null) ?? null,
+      createdAt: r.created_at as string,
     };
   });
   return {
-    waiting: rows.filter((r) => r.status === "requested").map((r) => r.row),
-    going: rows.filter((r) => r.status === "in").map((r) => r.row),
+    requests: rows.filter((r) => r.status === "requested"),
+    awaitingPayment: rows.filter((r) => r.status === "approved_unpaid"),
+    paymentToCheck: rows.filter((r) => r.status === "payment_submitted"),
+    in: rows.filter((r) => r.status === "in"),
+    closed: rows.filter((r) => r.status === "declined" || r.status === "released"),
   };
 }

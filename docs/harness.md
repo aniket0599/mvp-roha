@@ -50,8 +50,9 @@ Source of truth: "Revised plan for the first event on 12 Dec" in `docs/architect
 | 02 | Host experience: create and edit an event (cover plus up to 6 photos, title, date and time, venue name and address, description, what to expect, who it's for, price and UPI ID, capacity, approval on or off, one custom question), poster preview as guests see it, share link, host dashboard (requests with amount and UPI reference, going list, edit), event list for members. Carries B4 (no-store redirects) | 2–4 Dec | Done (merged, PR #4); carries R2-1 (OG date sticker width) |
 | 03 | Join and pay: UPI link for the price, 12-digit reference or screenshot, the host's question, request; host approves (= in) or declines; you're in page with venue, time, what to expect and guest list; emails at each step, including welcome | 4–5 Dec | Passed QA round 2 (3 Dec); carries R2-1 (Pay button on a phone held sideways); shared-community tags pending founder |
 | 04 | Go live (founder setup): hosted Supabase, Google OAuth for production, Vercel on huco.space, Workspace SMTP, CI; first deploy 6 Dec | 5–6 Dec | Not started |
+| 05 | Approve first, then pay; host profile with Verified badge; richer member profile (pitch, weekends, Instagram/LinkedIn private to hosts) | 5–7 Dec | Passed QA round 2 (5 Dec); migrations to push to huco-prod after merge |
 | — | Host walkthrough on production: real event, full paid join on real phones | 7 Dec | |
-| 05–07 lite | Check-in by tapping names, reminder email, mutual waves, report, block, remove member, host update email | 8–10 Dec | Not started |
+| 06 lite | Check-in by tapping names, reminder email, mutual waves, report, block, remove member, host update email | 8–10 Dec | Not started |
 | — | Freeze (6 pm; reminder email goes out) | 11 Dec | |
 | — | First event; waves open that night | 12 Dec | |
 

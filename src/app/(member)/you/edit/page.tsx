@@ -20,9 +20,13 @@ export default async function EditProfilePage() {
       <ProfileForm
         mode="edit"
         userId={user.id}
+        host={profile?.isHost ? { bio: profile.bio ?? "", showInstagram: profile.showInstagram } : undefined}
         initial={{
           name: profile?.name ?? "",
           hook: profile?.hook ?? "",
+          weekends: profile?.weekends ?? "",
+          instagram: profile?.instagram ?? "",
+          linkedin: profile?.linkedin ?? "",
           photoPath: profile?.photoPath ?? null,
           photoUrl: profile?.photoUrl ?? null,
         }}

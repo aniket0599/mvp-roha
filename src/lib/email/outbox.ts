@@ -71,15 +71,15 @@ async function variables(db: SupabaseClient, row: Row): Promise<Record<string, s
   vars.guest_name = await firstName(db, r.user_id as string);
 
   const { data: pay } = await db.from("payments").select("upi_reference, screenshot_path").eq("request_id", r.id).maybeSingle();
+  vars.price = rupees(e.price_paise);
   if (e.price_paise > 0) {
     const proof = pay?.upi_reference
       ? ` They gave UPI reference ${pay.upi_reference}.`
       : pay?.screenshot_path
         ? " They added a payment screenshot."
         : "";
-    // The guest's proof is a claim: the host checks her UPI app before approving.
-    vars.payment_line = ` They say they paid ${rupees(e.price_paise)}.${proof} Check your UPI app before you approve.`;
-    vars.refund_line = ` ${vars.host_name} has refunded you ${rupees(e.price_paise)}.`;
+    // The guest's proof is a claim: the host checks her UPI app before confirming.
+    vars.payment_line = ` They say they paid ${rupees(e.price_paise)}.${proof} Check your UPI app before you confirm.`;
   }
   if (row.template === "you_are_in") {
     const { data: p } = await db.from("event_private").select("venue_name, address").eq("event_id", e.id).maybeSingle();

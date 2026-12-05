@@ -31,13 +31,13 @@ test("first run: 18+, profile errors, then back to the shared event", async ({ p
   await expect(page.getByRole("heading", { level: 1, name: "Who's coming?" })).toBeVisible();
 
   // Required fields: inline, announced, focus on the first error, typed text kept.
-  await page.getByLabel("One interesting thing about you").fill("Swims in winter");
+  await page.getByLabel("Your one-line pitch").fill("Swims in winter");
   await page.getByLabel("First name").fill("   ");
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Add your first name." })).toBeVisible();
   await expect(page.getByLabel("First name")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByLabel("First name")).toBeFocused();
-  await expect(page.getByLabel("One interesting thing about you")).toHaveValue("Swims in winter");
+  await expect(page.getByLabel("Your one-line pitch")).toHaveValue("Swims in winter");
   await noSeriousAxe(page);
 
   await page.getByLabel("First name").fill(name);
@@ -159,4 +159,44 @@ test("Google off: an inline error, no raw error page; a cancelled Google sign-in
   await page.goto("/auth/callback?error=access_denied&error_description=cancelled&next=%2Fwaves");
   await expect(page).toHaveURL(/\/sign-in\?error=google&next=%2Fwaves/);
   await expect(page.getByRole("alert").filter({ hasText: "Google sign-in didn't finish" })).toBeVisible();
+});
+
+test("profile: pitch, weekends and private links; hosts add a bio and choose to show Instagram (sprint 05, criterion 17)", async ({ page, browser }) => {
+  const email = uniqueEmail("pitch");
+  const name = `Pitch${Date.now() % 100000}`;
+  await signUp(page, email, name, "/you");
+  await expect(page.getByText("Plays the ukulele badly")).toBeVisible();
+  await page.goto("/you/edit");
+  await expect(page.getByText("Imagine you're being introduced to the table. Pitch yourself in one line.")).toBeVisible();
+  await expect(page.getByLabel("Short bio")).toHaveCount(0); // members don't have a host profile
+  await page.getByLabel("Your one-line pitch").fill("x".repeat(91));
+  expect((await page.getByLabel("Your one-line pitch").inputValue()).length).toBe(90);
+  // QA B1: an emoji is one character, as in the database (not two, as HTML maxLength counts).
+  await page.getByLabel("Your one-line pitch").fill("🍵".repeat(60));
+  expect([...(await page.getByLabel("Your one-line pitch").inputValue())].length).toBe(60);
+  await page.getByLabel(/Find me on weekends/).fill("🌿".repeat(50));
+  expect([...(await page.getByLabel(/Find me on weekends/).inputValue())].length).toBe(50);
+  await page.getByLabel("Your one-line pitch").fill("Cooks for twelve, eats for two");
+  await page.getByLabel(/Find me on weekends/).fill("at the Sunday flea market");
+  await page.getByLabel("Instagram handle").fill("tara reads");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Use your Instagram handle" })).toBeVisible();
+  await expect(page.getByLabel("Instagram handle")).toBeFocused();
+  await page.getByLabel("Instagram handle").fill("https://www.instagram.com/Pitch.Person/?hl=en");
+  await page.getByLabel("LinkedIn profile link").fill("in.linkedin.com/in/pitch-person/");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page).toHaveURL("/you");
+  await expect(page.getByText("Find me on weekends: at the Sunday flea market")).toBeVisible();
+  const me = await clientAs(email);
+  const { data: links } = await me.from("member_contacts").select("instagram, linkedin").single();
+  expect(links).toEqual({ instagram: "pitch.person", linkedin: "https://www.linkedin.com/in/pitch-person" });
+  await noSeriousAxe(page);
+
+  // A host also has a bio and the Instagram switch.
+  const ctx = await browser.newContext();
+  const hana = await ctx.newPage();
+  await signInAs(hana, "hana@huco.test", "/you/edit");
+  await expect(hana.getByLabel("Short bio")).toHaveValue(/Supper clubs in Sector 29/);
+  await expect(hana.getByLabel("Show my Instagram on my host profile")).toBeChecked();
+  await noSeriousAxe(hana);
 });

@@ -26,6 +26,9 @@ export default async function YouPage() {
         <div className="min-w-0">
           <h1 className="display text-[44px]">{name}</h1>
           <p className="mt-2 text-[17px] font-medium text-moon-muted [overflow-wrap:anywhere]">{profile?.hook}</p>
+          {profile?.weekends ? (
+            <p className="mt-1 text-[15px] text-moon-muted [overflow-wrap:anywhere]">Find me on weekends: {profile.weekends}</p>
+          ) : null}
         </div>
       </header>
 

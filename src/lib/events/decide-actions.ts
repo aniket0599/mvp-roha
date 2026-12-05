@@ -5,38 +5,71 @@ import { createSessionClient } from "@/lib/supabase/server";
 import { trackServer } from "@/lib/analytics/server";
 import { sendQueuedEmailsSoon } from "@/lib/email/outbox";
 
+export type HostAction = "approve" | "decline" | "confirm" | "release";
 export type DecideResult = { ok: true } | { ok: false; message: string; stale?: boolean };
 
+const FROM: Record<HostAction, string[]> = {
+  approve: ["requested"],
+  decline: ["requested"],
+  confirm: ["payment_submitted"],
+  release: ["approved_unpaid", "payment_submitted"],
+};
+
+const TRACK = {
+  approve: "request_approved",
+  decline: "request_declined",
+  confirm: "payment_confirmed",
+  release: "seat_released",
+} as const;
+
+/** What already happened, for a stale tab: "Maya's seat was already released." */
+function already(status: string, name: string): string {
+  switch (status) {
+    case "approved_unpaid":
+      return `${name} was already approved; they haven't paid yet.`;
+    case "payment_submitted":
+      return `${name} has already sent a payment to check.`;
+    case "in":
+      return `${name} is already in.`;
+    case "declined":
+      return `${name} was already declined.`;
+    case "released":
+      return `${name}'s seat was already released.`;
+    default:
+      return `${name}'s request has changed. Reload to see it.`;
+  }
+}
+
 /**
- * Approve (in) or decline a waiting request. The database checks the host, the event's
- * capacity and the transition, and moves the payment with the request.
+ * The host's four moves. The database checks the writing host, the transition and the
+ * capacity, moves the payment with the request, and queues the guest's email.
  */
-export async function decideRequest(requestId: string, decision: "in" | "declined"): Promise<DecideResult> {
+export async function decideRequest(requestId: string, action: HostAction, name: string): Promise<DecideResult> {
   const client = createSessionClient();
   const {
     data: { user },
   } = await client.auth.getUser();
   if (!user) return { ok: false, message: "Sign in again." };
 
-  const { data: before } = await client.from("requests").select("status, event_id").eq("id", requestId).maybeSingle();
+  const { data: before } = await client.from("requests").select("status, event_id, events(price_paise)").eq("id", requestId).maybeSingle();
   if (!before) return { ok: false, message: "This request isn't yours to decide." };
-  // A double tap or a second tab: the same decision already made is a success, not an error.
-  if (before.status === decision) return { ok: true };
-  // Decided elsewhere (another tab): say which way, so a host who just refunded knows the
-  // guest is in after all (QA round 1, B3).
-  if (before.status === "in") return { ok: false, stale: true, message: "Already approved in another tab: they're in. If you refunded them, ask them to send the money again." };
-  if (before.status === "declined") return { ok: false, stale: true, message: "Already declined in another tab." };
-  if (before.status !== "requested") return { ok: false, stale: true, message: "This request was already decided." };
+  const paid = ((before.events as unknown as { price_paise: number } | null)?.price_paise ?? 0) > 0;
+  const target = action === "approve" ? (paid ? "approved_unpaid" : "in") : action === "decline" ? "declined" : action === "confirm" ? "in" : "released";
 
-  const { data, error } = await client.from("requests").update({ status: decision }).eq("id", requestId).select("id");
+  // A double tap or a second tab that did the same thing: success, nothing changes.
+  if (before.status === target) return { ok: true };
+  if (!FROM[action].includes(before.status as string)) return { ok: false, stale: true, message: already(before.status as string, name) };
+
+  const { data, error } = await client.from("requests").update({ status: target }).eq("id", requestId).select("id");
   if (error) {
     if (/full/.test(error.message)) return { ok: false, message: "The event is full." };
-    if (/already decided/.test(error.message)) return { ok: false, stale: true, message: "This request was already decided in another tab. Reload to see it." };
+    const m = error.message.match(/already (\w+)/);
+    if (m) return { ok: false, stale: true, message: already(m[1], name) };
     return { ok: false, message: "That didn't save. Check your connection and try again." };
   }
   if (!data || data.length === 0) return { ok: false, message: "This request isn't yours to decide." };
 
-  await trackServer(client, user.id, decision === "in" ? "request_approved" : "request_declined", { event: before.event_id as string });
+  await trackServer(client, user.id, TRACK[action], { event: before.event_id as string });
   sendQueuedEmailsSoon();
   revalidatePath(`/host/events/${before.event_id}`);
   return { ok: true };

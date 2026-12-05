@@ -1,8 +1,10 @@
-import type { EventPageData, Guest } from "@/lib/events/types";
+import type { EventPageData, Guest, HostCard } from "@/lib/events/types";
 import { rupees } from "@/lib/events/upi";
 import { Avatar } from "@/components/profile/Avatar";
 import { PayButtons } from "./PayButtons";
 import { RequestForm } from "./RequestForm";
+import { ProofForm } from "./ProofForm";
+import { instagramUrl } from "@/lib/profile/social";
 import { formatDay, formatTime } from "@/lib/events/time";
 import { Poster } from "./Poster";
 
@@ -25,6 +27,7 @@ function WhosGoing({ guests }: { guests: Guest[] }) {
             <div className="min-w-0 [overflow-wrap:anywhere]">
               <p className="text-[17px] font-semibold text-moon">{g.name}</p>
               {g.hook ? <p className="text-[15px] text-moon-muted">{g.hook}</p> : null}
+              {g.weekends ? <p className="text-[15px] text-moon-muted">Weekends: {g.weekends}</p> : null}
             </div>
           </li>
         ))}
@@ -33,10 +36,57 @@ function WhosGoing({ guests }: { guests: Guest[] }) {
   );
 }
 
-/** One join area per viewer state (sprint 03 contract table). */
+/** "✓ Verified host": profiles.is_host, set only by huco. */
+export function VerifiedBadge() {
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-full bg-mint px-3 py-0.5 text-[14px] font-bold text-night"
+      title="Verified by huco. We've met this host."
+      aria-label="Verified host: verified by huco. We've met this host."
+    >
+      <span aria-hidden="true">✓</span> Verified host
+    </span>
+  );
+}
+
+/** The waiting page's host card: who the guest is asking. */
+function MeetHost({ host }: { host: HostCard }) {
+  return (
+    <section aria-labelledby="meet-host" className="flex flex-col gap-4 rounded-[22px] bg-night-raised p-5">
+      <h2 id="meet-host" className="display text-[36px] text-lilac">
+        Meet your host
+      </h2>
+      <div className="flex min-w-0 items-center gap-4">
+        <Avatar name={host.name} url={host.photoUrl} size={64} />
+        <div className="flex min-w-0 flex-col items-start gap-1 [overflow-wrap:anywhere]">
+          <p className="text-[19px] font-bold text-moon">{host.name}</p>
+          <VerifiedBadge />
+        </div>
+      </div>
+      {host.pitch ? <p className="text-[17px] text-moon [overflow-wrap:anywhere]">{host.pitch}</p> : null}
+      <div className="flex flex-wrap gap-3">
+        <a href={host.profileUrl} className="pill-button border-2 border-moon-muted text-[15px] text-moon">
+          See {host.name}&apos;s profile
+        </a>
+        {host.instagram ? (
+          <a
+            href={instagramUrl(host.instagram)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="pill-button border-2 border-moon-muted text-[15px] text-moon"
+          >
+            @{host.instagram}
+          </a>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+/** One join area per viewer state (sprint 05 contract, criteria 7–12). */
 function Join({ event }: { event: EventPageData }) {
   const j = event.join;
-  const host = event.hostedBy ?? "the host";
+  const host = event.host?.name.split(/\s+/)[0] ?? event.hostedBy ?? "the host";
   switch (j.kind) {
     case "host":
       return (
@@ -55,9 +105,56 @@ function Join({ event }: { event: EventPageData }) {
     case "cohost":
       return line("You co-host this event.");
     case "requested":
-      return line(`Request sent. Waiting for ${host}.`);
+      return (
+        <div className="flex flex-col gap-6">
+          <p role="status" className="text-[20px] font-bold text-moon">
+            Waiting for {host} to approve
+          </p>
+          {event.host ? <MeetHost host={event.host} /> : null}
+        </div>
+      );
+    case "approved":
+      return (
+        <section aria-labelledby="pay-heading" className="flex flex-col gap-5 rounded-[22px] bg-night-raised p-5">
+          <p className="text-[17px] font-bold text-mint">You&apos;re approved!</p>
+          <h2 id="pay-heading" className="display text-[64px] text-sun">
+            Pay {rupees(j.pay.pricePaise)}
+          </h2>
+          <p className="text-[17px] text-moon">
+            to lock your seat. Pay within 24 hours or {host} may release your seat.
+          </p>
+          {/* No touch screen (a laptop has no UPI app): the QR leads. Phones, even held sideways, get the app buttons. */}
+          <div className="flex flex-col gap-2 [@media(pointer:coarse)]:hidden">
+            <div
+              className="w-[180px] overflow-hidden rounded-[14px]"
+              role="img"
+              aria-label={`QR code to pay ${rupees(j.pay.pricePaise)} by UPI`}
+              dangerouslySetInnerHTML={{ __html: j.pay.qrSvg }}
+            />
+            <p className="text-[15px] font-semibold text-moon-muted">Scan with your phone&apos;s UPI app.</p>
+          </div>
+          <PayButtons link={j.pay.link} upiId={j.pay.upiId} price={rupees(j.pay.pricePaise)} />
+          <ProofForm eventId={event.id} requestId={j.pay.requestId} />
+        </section>
+      );
+    case "payment-submitted":
+      return (
+        <div className="flex flex-col gap-5">
+          <p role="status" className="text-[20px] font-bold text-moon">
+            Payment sent. {host} will confirm shortly.
+          </p>
+          <details className="rounded-[22px] bg-night-raised p-5">
+            <summary className="focus-ring cursor-pointer rounded-[8px] text-[17px] font-semibold text-moon">Fix your reference or screenshot</summary>
+            <div className="mt-5">
+              <ProofForm eventId={event.id} requestId={j.requestId} correcting />
+            </div>
+          </details>
+        </div>
+      );
     case "declined":
       return line(`${host} couldn't fit you in this time.`);
+    case "released":
+      return line(`${host} released your seat. Reply to the email we sent if you think it's a mistake.`);
     case "past":
       return line("This event has happened.");
     case "full":
@@ -68,29 +165,8 @@ function Join({ event }: { event: EventPageData }) {
           Request to join
         </a>
       );
-    case "free":
-      return <RequestForm eventId={event.id} paid={false} question={j.question} />;
-    case "pay":
-      return (
-        <section aria-labelledby="pay-heading" className="flex flex-col gap-5 rounded-[22px] bg-night-raised p-5">
-          <h2 id="pay-heading" className="display text-[64px] text-sun">
-            {rupees(j.pricePaise)}
-          </h2>
-          <p className="text-[17px] text-moon">Pay {host} by UPI, then send your request with the reference.</p>
-          {/* No touch screen (a laptop has no UPI app): the QR leads. Phones, even held sideways, get the app buttons. */}
-          <div className="flex flex-col gap-2 [@media(pointer:coarse)]:hidden">
-            <div
-              className="w-[180px] overflow-hidden rounded-[14px]"
-              role="img"
-              aria-label={`QR code to pay ${rupees(j.pricePaise)} by UPI`}
-              dangerouslySetInnerHTML={{ __html: j.qrSvg }}
-            />
-            <p className="text-[15px] font-semibold text-moon-muted">Scan with your phone&apos;s UPI app.</p>
-          </div>
-          <PayButtons link={j.link} upiId={j.upiId} price={rupees(j.pricePaise)} />
-          <RequestForm eventId={event.id} paid question={j.question} />
-        </section>
-      );
+    case "request":
+      return <RequestForm eventId={event.id} paid={j.paid} question={j.question} needsSocial={j.needsSocial} />;
   }
 }
 
@@ -111,7 +187,17 @@ export function EventPage({ event }: { event: EventPageData }) {
       />
 
       <div className="flex min-w-0 flex-col gap-2 text-[17px] [overflow-wrap:anywhere]">
-        {event.hostedBy ? (
+        {event.host ? (
+          <p className="flex flex-wrap items-center gap-2 text-moon-muted">
+            <span>
+              Hosted by{" "}
+              <a href={event.host.profileUrl} className="focus-ring rounded-[4px] font-semibold text-moon underline underline-offset-4">
+                {event.hostedBy ?? event.host.name}
+              </a>
+            </span>
+            <VerifiedBadge />
+          </p>
+        ) : event.hostedBy ? (
           <p className="text-moon-muted">
             Hosted by <span className="font-semibold text-moon">{event.hostedBy}</span>
           </p>

@@ -76,7 +76,7 @@ A host is anyone with `profiles.is_host` true. Only the service role can set it 
 Helper and trigger functions live in a `private` schema that the API does not expose, so none can be called as an RPC; RLS policies and views use them. Sign-in emails carry a `token_hash` link (templates in `supabase/templates/`, mirrored in the hosted dashboard), so a link asked for on a laptop works on a phone.
 
 
-RLS on every table from the first migration; evaluator tests as stranger, member and host each sprint. When Gmail arrives (P1): tokens encrypted, read-only scope, webhook signature checked. Passes signed and expiring. Email never leaves the auth tables; the phone number lives only in `member_contacts`, readable by its owner and the server. Rate limits on sign-in, requests, waves. DPDP: consent at sign-up (and separately for Gmail, when it arrives); data download and deletion; 18+.
+RLS on every table from the first migration; evaluator tests as stranger, member and host each sprint. When Gmail arrives (P1): tokens encrypted, read-only scope, webhook signature checked. Passes signed and expiring. Email never leaves the auth tables. Instagram, LinkedIn (and a phone, later) live only in `member_contacts`, readable by the owner, the server, and the hosts of events the member has requested (decided 5 Dec); a host's own Instagram is public only if they choose to show it. Rate limits on sign-in, requests, waves. DPDP: consent at sign-up (and separately for Gmail, when it arrives); data download and deletion; 18+.
 
 ## Revised plan for the first event on 12 Dec (decided 29–30 Nov)
 
@@ -109,6 +109,15 @@ The first live event is on 12 Dec: a paid group of 10–15 people in a café, ho
 - Nothing is reserved when a guest opens Pay, so nothing is held or expires; the request is created only when the guest sends it with proof.
 - For a paid request, the host refunds by hand first, then declines; Decline asks her to confirm the refund.
 - Emails come from "huco" with the host's name in the text; subjects and bodies are templates the founder can edit without a deploy.
+
+**Decisions (5 Dec, from production testing and user feedback; sprint 05):**
+
+- Approve first, then pay (replaces the 30 Nov pay-first order): request → host approves (holds a seat) → guest pays and gives proof → host confirms payment (= in). Free events: approve = in. Declining happens before any payment, so the refund-then-decline step is gone. Statuses: requested, approved_unpaid, payment_submitted, in, declined, released.
+- The host releases an unpaid or unconfirmed seat by hand; no automatic timer or waitlist promotion in the pilot.
+- Flat price stays (no unique amounts).
+- Host profile page with a Verified badge (`profiles.is_host`, set only by huco).
+- Member profile: one-line pitch (required, 90 characters) replaces "one interesting thing"; optional "Find me on weekends…"; Instagram handle and LinkedIn URL in `member_contacts`, at least one needed for a paid request.
+- Contact-details rule, reworded with the founder: members never see each other's Instagram, LinkedIn, WhatsApp or phone. The host of an event a member has requested sees that member's Instagram and LinkedIn (to judge the request). A host may choose to show their own Instagram on their public host profile.
 
 **Moved after 12 Dec:** QR pass and scanner, home-screen install prompt, host thank-you and feedback, communities, host stats, waitlist automation, payment nudges, email sign-in links, WhatsApp messages.
 

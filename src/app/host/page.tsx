@@ -41,7 +41,7 @@ export default async function HostHome() {
                 {e.startsAt ? `, ${formatDay(e.startsAt)} ${formatTime(e.startsAt)}` : ""}
               </p>
               <p className="text-[15px] font-medium text-moon-muted">
-                {e.waiting} waiting, {e.going} going{e.capacity ? ` of ${e.capacity}` : ""}
+                {e.waiting} waiting, {e.toCheck > 0 ? `${e.toCheck} to check, ` : ""}{e.going} going{e.capacity ? ` of ${e.capacity}` : ""}
               </p>
             </Link>
           </li>

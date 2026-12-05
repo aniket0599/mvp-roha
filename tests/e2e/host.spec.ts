@@ -57,12 +57,12 @@ test("preview equals the guest page, in both modes (criterion 9)", async ({ brow
   await noSeriousAxe(hana);
 });
 
-test("E9's venue name, address and UPI ID never reach people who aren't in (criteria 13, 15)", async ({ browser }) => {
+test("E9's venue name, address and UPI ID never reach people who aren't approved (criteria 13, 15; sprint 05 A1)", async ({ browser }) => {
   const code = await codeOf(E9);
-  // Signed-in guests see the UPI ID in the Pay area (founder decision, sprint 02);
-  // the venue name and address never reach anyone who isn't in; anon never sees the UPI ID.
-  const leaks = (text: string, signedIn: boolean) =>
-    ["Kettle", E9_ADDRESS, ...(signedIn ? [] : [E9_UPI, "upi://"])].filter((s) => text.includes(s));
+  // Sprint 05 (A1): the UPI ID appears only once the host approves (none of these viewers
+  // is approved and unpaid on E9); the venue never reaches anyone who isn't in.
+  const leaks = (text: string, _signedIn: boolean) =>
+    ["Kettle", E9_ADDRESS, E9_UPI, "upi://"].filter((s) => text.includes(s));
 
   for (const who of [null, "nia@huco.test", "sam@huco.test", "tara@huco.test", "ravi@huco.test", "ben@huco.test", "omar@huco.test"]) {
     const page = await pageAs(browser, who);
@@ -138,19 +138,22 @@ test("Ira's first event from her phone: draft, errors, publish, share (criteria 
   await noSeriousAxe(anon);
 });
 
-test("dashboard: requests with amount and reference, newest first; going (criterion 17)", async ({ browser }) => {
+test("dashboard: guests grouped by status with counts; links only for the host (sprint 05, criterion 11)", async ({ browser }) => {
   const hana = await pageAs(browser, "hana@huco.test");
   await hana.goto(`/host/events/${E9}`);
-  const requests = hana.getByRole("region", { name: /Requests/ }).getByRole("listitem");
-  await expect(requests).toHaveCount(2);
-  await expect(requests.nth(0)).toContainText("Ravi");
-  // Flat price (sprint 03): ₹800 each; Ravi's proof is a screenshot, Tara's a reference.
-  await expect(requests.nth(0)).toContainText("₹800");
-  await expect(requests.nth(0).getByRole("button", { name: "See Ravi's payment screenshot" })).toBeVisible();
-  await expect(requests.nth(1)).toContainText("Tara");
-  await expect(requests.nth(1)).toContainText("A big pot of rajma");
-  await expect(requests.nth(1)).toContainText("433120771642");
-  await expect(hana.getByRole("region", { name: /Going/ })).toContainText("Maya");
+  const requests = hana.getByRole("region", { name: /^Requests/ });
+  await expect(requests.getByRole("heading")).toHaveText(/^Requests\s*1$/);
+  await expect(requests.getByRole("listitem")).toHaveCount(1);
+  await expect(requests).toContainText("Tara");
+  await expect(requests).toContainText("A big pot of rajma");
+  await expect(requests.getByRole("link", { name: "@tara.reads on Instagram" })).toBeVisible();
+  await expect(hana.getByRole("region", { name: /awaiting payment/ }).getByRole("heading")).toContainText("0");
+  const toCheck = hana.getByRole("region", { name: /Payment to check/ });
+  await expect(toCheck).toContainText("Ravi");
+  await expect(toCheck).toContainText("They say they paid ₹800");
+  await expect(toCheck.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", "https://www.linkedin.com/in/ravi-test");
+  await expect(toCheck.getByRole("button", { name: "See Ravi's payment screenshot" })).toBeVisible();
+  await expect(hana.getByRole("region", { name: /^In/ })).toContainText("Maya");
   expect(await hana.content()).not.toContain("@huco.test");
   await noSeriousAxe(hana);
 });

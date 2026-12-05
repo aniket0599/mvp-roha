@@ -22,3 +22,11 @@ Moved out of the pilot build on 30 Nov 2026 (after the 11 Dec freeze):
 Parked on 5 Dec 2026:
 
 - Readable event links (`huco.space/e/4k39a75v/sunday-coffee-club`, looked up by the code alone so renames never break a link; title only, never the venue): when hosts ask for nicer links. The share card already shows the title and poster.
+
+Out of scope for sprint 05 (decided 5 Dec 2026, approve first then pay):
+
+- Automatic seat-expiry timer for approved guests who don't pay: when hosts find releasing by hand a chore. The page already says "Pay within 24 hours or the host may release your seat."
+- Auto-promoting the waitlist when a seat is released: once events fill up.
+- "Browse more events" on the waiting page: when there are enough events to browse.
+- LinkedIn verification (checking a link is really the member's): if hosts see fake profiles.
+- More profile prompts beyond the pitch and "Find me on weekends…": after we see which prompts get filled in.

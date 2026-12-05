@@ -39,14 +39,14 @@ Use `frontend-design` for the direction and `apple-design` to review the result.
 - Next.js 14 (App Router), TypeScript, Tailwind, Supabase (Postgres, auth, realtime), Vercel.
 - This repo started as "Around" (a QR social layer for venues). Reuse what fits (Supabase setup, store adapter, deployment), replace the rest. Don't delete old code without asking the founder.
 - Sign-in: Google only for the pilot (re-planned 30 Nov). The email-link path stays in the code behind the server flag `EMAIL_SIGNIN=on`, set only on the local stack and in CI; never in production. 18+. No SMS OTP (needs DLT); WhatsApp sign-in after incorporation.
-- Joining order (re-planned 30 Nov): on a paid event the member pays the host's UPI the event's price (no unique amounts, decided 2 Dec) → gives proof, the 12-digit UPI reference or a screenshot (either is enough), and requests → the host checks their own UPI app and approves (= in), or refunds by hand and then declines. Free events: request → approve (or auto). No payment gateway and no Gmail reading in the pilot. The member's reference is a claim, not proof: only the host's check lets anyone in.
+- Joining order (re-planned 5 Dec): the member requests and answers the host's question (paid events: with their Instagram or LinkedIn) → the host approves, which holds a seat → the member pays the host's UPI the event's flat price and gives proof (the 12-digit UPI reference or a screenshot) → the host checks their own UPI app and confirms (= in), or releases the seat. Declining happens before any payment, so there are no refunds in this path. Free events: approve = in (or auto). No payment gateway and no Gmail reading in the pilot. The member's reference is a claim, not proof: only the host's confirmation lets anyone in.
 - Notification emails go from hello@huco.space through Google Workspace SMTP, always via `notification_outbox`. The local mail catcher until 6 Dec. No WhatsApp messages in the pilot.
 - Timeline: hosting, joining and paying work on production by 7 Dec; the link goes out 8 Dec; freeze 11 Dec, 6 pm. The sprint table is in `docs/harness.md`.
 - Log every meaningful action to `analytics_events`; personas and matching will be built on this later.
 
 ## Safety and privacy (non-negotiable)
 
-- No contact details (Instagram, WhatsApp, phone) shown to other members.
+- Members never see each other's contact details (Instagram, LinkedIn, WhatsApp, phone). Only the host of an event a member has requested sees that member's Instagram and LinkedIn; a host may choose to show their own Instagram on their host profile (decided 5 Dec).
 - Chat opens only after a mutual wave (P1).
 - Block and report from day one. Hosts can remove members.
 - Never commit secrets. `.env` stays local.

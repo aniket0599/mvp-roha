@@ -90,7 +90,7 @@ test("B2: someone new signing in from a shared event goes through first run, the
   await expect(page).toHaveURL(new RegExp(`/welcome\\?next=%2Fe%2F${code}`));
   await page.getByRole("button", { name: "I'm 18 or older" }).click();
   await page.getByLabel("First name").fill("Zoya");
-  await page.getByLabel("One interesting thing about you").fill("Bakes bread");
+  await page.getByLabel("Your one-line pitch").fill("Bakes bread");
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page).toHaveURL(`/e/${code}`);
 });
