@@ -2,6 +2,7 @@ import { safeNext } from "@/lib/routes";
 import { emailSignInEnabled } from "@/lib/flags";
 import { PageViewTracker } from "@/components/PageViewTracker";
 import { EmailLinkForm } from "./EmailLinkForm";
+import { LegalAgreement } from "@/components/legal/LegalPage";
 import { GoogleButton } from "./GoogleButton";
 
 export const metadata = { title: "Sign in · huco" };
@@ -36,6 +37,7 @@ export default function SignInPage({ searchParams }: { searchParams: { next?: st
           </p>
         ) : null}
         <GoogleButton next={next} />
+        <LegalAgreement className="px-6 text-center" />
         {email ? <EmailLinkForm next={next} linkError={message} /> : null}
       </div>
       <PageViewTracker />
