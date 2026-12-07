@@ -4,12 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { submitPayment } from "@/lib/events/join-actions";
 import { PhotoError, preparePhoto } from "@/lib/profile/photo";
+import { PHOTO_ACCEPT, isAcceptedPhoto } from "@/lib/profile/rules";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { fieldClass, labelClass } from "./RequestForm";
 
 type Field = "reference" | "screenshot" | "form";
 const MAX_BYTES = 5 * 1024 * 1024;
-const TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 /**
  * Step 2 (approved, paid): the 12-digit UPI reference and/or a screenshot, then "Send payment".
@@ -26,8 +26,8 @@ export function ProofForm({ eventId, requestId, correcting = false }: { eventId:
   async function upload(file: File | undefined) {
     if (!file) return;
     setErrors({});
-    if (!TYPES.includes(file.type)) {
-      setErrors({ screenshot: "Use a JPG, PNG or WebP image." });
+    if (!isAcceptedPhoto(file)) {
+      setErrors({ screenshot: "Use a JPG, PNG, WebP or HEIC image." });
       return;
     }
     if (file.size > MAX_BYTES) {
@@ -120,7 +120,7 @@ export function ProofForm({ eventId, requestId, correcting = false }: { eventId:
           <input
             id="screenshot"
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept={PHOTO_ACCEPT}
             className="sr-only"
             disabled={uploading || sending}
             aria-describedby={errors.screenshot ? "screenshot-error" : undefined}

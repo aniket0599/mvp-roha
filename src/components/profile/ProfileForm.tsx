@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { saveProfile, type SaveState } from "@/lib/profile/actions";
-import { BIO_MAX, HOOK_MAX, NAME_MAX, PITCH_EXAMPLES, WEEKENDS_MAX } from "@/lib/profile/rules";
+import { BIO_MAX, HOOK_MAX, NAME_MAX, PHOTO_ACCEPT, PITCH_EXAMPLES, WEEKENDS_MAX } from "@/lib/profile/rules";
 
 /** Cuts by code points, like the database (HTML maxLength counts an emoji as two). */
 const clip = (v: string, max: number) => ([...v].length > max ? [...v].slice(0, max).join("") : v);
@@ -125,7 +125,7 @@ export function ProfileForm({ mode, userId, next = "", initial, host }: Props) {
               ref={fileInput}
               id="photo"
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept={PHOTO_ACCEPT}
               className="sr-only"
               disabled={uploading}
               aria-describedby={shownPhotoError ? "photo-error" : undefined}

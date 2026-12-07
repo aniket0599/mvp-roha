@@ -63,6 +63,26 @@ test("declining 18+ signs out and says why", async ({ page }) => {
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fyou$/);
 });
 
+test("photo: an iPhone HEIC photo is converted and saved, typed or untyped (7 Dec)", async ({ page }) => {
+  const HEIC = readFileSync("tests/fixtures/photo.heic");
+  const name = `Heic${Date.now() % 100000}`;
+  await signUp(page, uniqueEmail("heic"), name, "/you");
+  const id = await userIdByName(name);
+  await page.goto("/you/edit");
+  const picker = page.locator("#photo");
+  // Chrome on a Mac gives HEIC files no type, only the name.
+  await picker.setInputFiles({ name: "IMG_0001.HEIC", mimeType: "", buffer: HEIC });
+  await expect(page.getByRole("button", { name: "Remove photo" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Remove photo" }).click();
+  await picker.setInputFiles({ name: "IMG_0002.heic", mimeType: "image/heic", buffer: HEIC });
+  await expect(page.getByRole("button", { name: "Remove photo" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page).toHaveURL("/you");
+  const files = await avatarFiles(id);
+  expect(files).toHaveLength(1);
+  expect(files[0]).toMatch(/\.(webp|jpg)$/); // re-encoded: the bucket never sees HEIC
+});
+
 test("photo: bad files are refused, a replacement leaves exactly one file", async ({ page }) => {
   const name = `Pia${Date.now() % 100000}`;
   await signUp(page, uniqueEmail("photo"), name, "/you");
@@ -71,7 +91,7 @@ test("photo: bad files are refused, a replacement leaves exactly one file", asyn
   const picker = page.locator("#photo");
 
   await picker.setInputFiles({ name: "x.gif", mimeType: "image/gif", buffer: GIF });
-  await expect(page.getByRole("alert").filter({ hasText: "JPEG, PNG or WebP" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "JPEG, PNG, WebP or HEIC" })).toBeVisible();
   await picker.setInputFiles({ name: "notes.jpg", mimeType: "image/jpeg", buffer: Buffer.from("%PDF-1.4 not a photo") });
   await expect(page.getByRole("alert").filter({ hasText: "isn't a photo" })).toBeVisible();
   await picker.setInputFiles({ name: "big.jpg", mimeType: "image/jpeg", buffer: Buffer.alloc(6 * 1024 * 1024, 1) });

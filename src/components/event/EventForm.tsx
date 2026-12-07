@@ -6,6 +6,7 @@ import { saveEvent } from "@/lib/events/actions";
 import { EVENT_LIMITS as L, type PosterColor } from "@/lib/events/types";
 import { FIELD_ORDER, type EventErrors, type EventField, type EventInput } from "@/lib/events/validate";
 import { PhotoError, preparePhoto } from "@/lib/profile/photo";
+import { PHOTO_ACCEPT } from "@/lib/profile/rules";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 
 const SWATCHES: { value: PosterColor; label: string; className: string }[] = [
@@ -179,7 +180,7 @@ export function EventForm({ initial, status, priceLocked, photoBase, initialUrls
               {uploading ? "Uploading…" : coverUrl ? "Change cover" : "Add a cover photo"}
               <input
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept={PHOTO_ACCEPT}
                 className="sr-only"
                 disabled={busy}
                 data-field="photos"
@@ -295,7 +296,7 @@ export function EventForm({ initial, status, priceLocked, photoBase, initialUrls
             {uploading ? "Uploading…" : "Add a photo"}
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept={PHOTO_ACCEPT}
               className="sr-only"
               disabled={busy}
               onChange={(e) => {

@@ -8,6 +8,18 @@ export const WEEKENDS_MAX = 60;
 export const BIO_MAX = 300;
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+/** What the file pickers accept: the three above plus iPhone photos (HEIC/HEIF), re-encoded before upload. */
+export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
+
+/** HEIC/HEIF, the iPhone's default. Some browsers report no type, only the file name. */
+export function isHeic(file: { type: string; name: string }): boolean {
+  return /^image\/hei[cf](-sequence)?$/i.test(file.type) || (!file.type && /\.hei[cf]$/i.test(file.name));
+}
+
+/** A photo we can take: JPEG, PNG, WebP or HEIC/HEIF. */
+export function isAcceptedPhoto(file: { type: string; name: string }): boolean {
+  return (PHOTO_TYPES as readonly string[]).includes(file.type) || isHeic(file);
+}
 /** Longest side after re-encoding in the browser. */
 export const PHOTO_MAX_SIDE = 1080;
 

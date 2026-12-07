@@ -162,7 +162,7 @@ test("proof: a screenshot alone is enough; a reused reference and a wrong file g
 
   await b.page.reload();
   await b.page.locator("#screenshot").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
-  await expect(b.page.locator("#screenshot-error")).toHaveText("Use a JPG, PNG or WebP image.");
+  await expect(b.page.locator("#screenshot-error")).toHaveText("Use a JPG, PNG, WebP or HEIC image.");
   await b.page.locator("#screenshot").setInputFiles({ name: "big.png", mimeType: "image/png", buffer: Buffer.alloc(5 * 1024 * 1024 + 1) });
   await expect(b.page.locator("#screenshot-error")).toHaveText("That image is over 5 MB. Use a smaller screenshot.");
   await b.page.getByLabel("UPI reference (12 digits)").fill(reference);
