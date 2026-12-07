@@ -1,6 +1,21 @@
-import { PHOTO_MAX_BYTES, PHOTO_MAX_SIDE, PHOTO_TYPES } from "./rules";
+import { PHOTO_MAX_BYTES, PHOTO_MAX_SIDE, isAcceptedPhoto, isHeic } from "./rules";
 
 export class PhotoError extends Error {}
+
+/**
+ * Decodes the file. Safari reads HEIC itself; other browsers (Chrome, Android, Windows)
+ * convert it first with heic2any, loaded only when an iPhone photo is picked.
+ */
+async function decode(file: File): Promise<ImageBitmap> {
+  try {
+    return await createImageBitmap(file);
+  } catch (e) {
+    if (!isHeic(file)) throw e;
+    const { default: heic2any } = await import("heic2any");
+    const converted = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.9 });
+    return createImageBitmap(Array.isArray(converted) ? converted[0] : converted);
+  }
+}
 
 /**
  * Checks a chosen file and re-encodes it in the browser: longest side at most 1080px,
@@ -11,8 +26,8 @@ export async function preparePhoto(
   file: File,
   { maxSide = PHOTO_MAX_SIDE, maxInputBytes = PHOTO_MAX_BYTES }: { maxSide?: number; maxInputBytes?: number } = {},
 ): Promise<Blob> {
-  if (!(PHOTO_TYPES as readonly string[]).includes(file.type)) {
-    throw new PhotoError("Choose a JPEG, PNG or WebP photo.");
+  if (!isAcceptedPhoto(file)) {
+    throw new PhotoError("Choose a JPEG, PNG, WebP or HEIC photo.");
   }
   if (file.size > maxInputBytes) {
     throw new PhotoError(`Choose a photo under ${Math.round(maxInputBytes / (1024 * 1024))} MB.`);
@@ -20,7 +35,7 @@ export async function preparePhoto(
 
   let bitmap: ImageBitmap;
   try {
-    bitmap = await createImageBitmap(file);
+    bitmap = await decode(file);
   } catch {
     throw new PhotoError("That file isn't a photo we can read. Choose another.");
   }
