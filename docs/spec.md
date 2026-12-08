@@ -42,7 +42,7 @@ Mobile web app for the pilot; the host side is laid out for a laptop too. Re-pla
 | Host profile and Verified badge | Member, host | P0 | Public page per host, linked from every event page and the waiting page: photo, name, pitch, bio (300 characters), Instagram if the host chooses to show it, events hosted and total show-ups. "Verified host" = `profiles.is_host` (set only by huco): "Verified by huco. We've met this host." (decided 5 Dec) |
 | Host: create and edit an event | Host | P0 | Modelled on Luma and Partiful. Cover photo plus up to 6 photos (Supabase Storage), title, date and time, venue name and address (address visible only to members who are in), description, what to expect, who it's for, price and UPI ID, capacity, approval on or off, one custom question. Poster preview as guests will see it; share link |
 | Host dashboard | Host | P0 | Guests grouped by status with counts: Requests, Approved: awaiting payment (hours since approval), Payment to check (reference and screenshot), In. Approve, decline, confirm payment, release seat; edit event |
-| Event list | Member | P0 | Every upcoming huco event in Gurgaon; filters later |
+| Event list | Member | P0 | Every upcoming huco event in Gurgaon, then past ones (most recent first, up to 12) as the same posters; a past event can't be requested (decided 8 Dec); filters later |
 | Join and pay | Member, host | P0 | Approve first, then pay (decided 5 Dec): see "Payment for the pilot" below |
 | You're in | Member | P0 | Venue, address, time and what to expect unlock; guest list of who's going |
 | Notification emails | Everyone | P0 | From hello@huco.space (see below) |
