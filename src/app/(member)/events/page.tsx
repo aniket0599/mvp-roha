@@ -8,16 +8,29 @@ import { EmptyScreen } from "@/components/EmptyScreen";
 export const metadata = { title: "Events · huco" };
 export const dynamic = "force-dynamic";
 
-/** Upcoming published events in Gurgaon, soonest first, as posters. */
-export default async function EventsPage() {
-  const { data: events } = await createSessionClient()
-    .from("events")
-    .select("id, code, title, starts_at, area, price_paise, poster_color, cover_path")
-    .eq("status", "published")
-    .gt("starts_at", new Date().toISOString())
-    .order("starts_at", { ascending: true });
+const FIELDS = "id, code, title, starts_at, area, price_paise, poster_color, cover_path";
+const PAST_LIMIT = 12;
 
-  if (!events || events.length === 0) {
+/**
+ * Published events in Gurgaon as posters: upcoming first (soonest first), then the ones
+ * that have happened (most recent first), all the same. Only the event page differs.
+ */
+export default async function EventsPage() {
+  const supabase = createSessionClient();
+  const now = new Date().toISOString();
+  const [{ data: upcoming }, { data: past }] = await Promise.all([
+    supabase.from("events").select(FIELDS).eq("status", "published").gt("starts_at", now).order("starts_at", { ascending: true }),
+    supabase
+      .from("events")
+      .select(FIELDS)
+      .eq("status", "published")
+      .lte("starts_at", now)
+      .order("starts_at", { ascending: false })
+      .limit(PAST_LIMIT),
+  ]);
+  const events = [...(upcoming ?? []), ...(past ?? [])];
+
+  if (events.length === 0) {
     return <EmptyScreen title="Soon." line="Gurgaon's next events land here." />;
   }
 

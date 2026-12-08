@@ -158,7 +158,7 @@ test("dashboard: guests grouped by status with counts; links only for the host (
   await noSeriousAxe(hana);
 });
 
-test("drafts are 404 to everyone but their host; the list shows upcoming only (criteria 10, 18)", async ({ browser }) => {
+test("drafts are 404 to everyone but their host; the list shows upcoming first, then past (criteria 10, 18; past events decided 8 Dec)", async ({ browser }) => {
   const e2 = await codeOf(E2);
   for (const who of [null, "sam@huco.test", "omar@huco.test"]) {
     const page = await pageAs(browser, who);
@@ -174,7 +174,9 @@ test("drafts are 404 to everyone but their host; the list shows upcoming only (c
   await sam.goto("/events");
   const posters = sam.getByRole("listitem").getByRole("heading", { level: 2 });
   await expect(posters.first()).toHaveText("Winter Supper Club");
-  await expect(sam.getByText("Supper No. 4")).toHaveCount(0);
+  // Past events follow the upcoming ones; drafts never show.
+  await expect(posters.last()).toHaveText(/Supper No\. [0-9]|Catan/);
+  await expect(posters.filter({ hasText: "Supper No. 4" })).toHaveCount(1);
   await expect(sam.getByText("Supper No. 5")).toHaveCount(0);
   await sam.goto(`/events/${E9}`);
   await expect(sam).toHaveURL(`/e/${await codeOf(E9)}`);
