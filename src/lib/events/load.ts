@@ -114,7 +114,7 @@ export async function loadEventPage(client: SupabaseClient, where: Where, viewAs
   const started = e.starts_at !== null && Date.parse(e.starts_at) <= Date.now();
   const full = e.capacity !== null && e.spots_taken >= e.capacity;
   const paid = e.price_paise > 0;
-  const requestForm = (needsSocial: boolean): JoinState => ({ kind: "request", paid, question: e.custom_question, needsSocial });
+  const requestForm = (needsSocial: boolean): Extract<JoinState, { kind: "request" }> => ({ kind: "request", paid, question: e.custom_question, needsSocial });
 
   let join: JoinState;
   if (viewAs === "preview-in") {
@@ -144,6 +144,8 @@ export async function loadEventPage(client: SupabaseClient, where: Where, viewAs
     } else if (r) join = { kind: "requested" };
     else if (started) join = { kind: "past" };
     else if (full) join = { kind: "full" };
+    // Birthday and interests come before any request (sprint 07); the database checks too.
+    else if ((await client.rpc("details_state")).data !== "done") join = { ...requestForm(false), needsDetails: true };
     else if (!paid) join = requestForm(false);
     else {
       const { data: links } = await client.from("member_contacts").select("instagram, linkedin").eq("user_id", user.id).maybeSingle();

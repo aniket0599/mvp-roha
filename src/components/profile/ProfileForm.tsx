@@ -1,307 +1,332 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
-import { saveProfile, type SaveState } from "@/lib/profile/actions";
-import { BIO_MAX, HOOK_MAX, NAME_MAX, PHOTO_ACCEPT, PITCH_EXAMPLES, WEEKENDS_MAX } from "@/lib/profile/rules";
+import { useRouter } from "next/navigation";
+import { saveProfile, type ProfileInput } from "@/lib/profile/actions";
+import {
+  BIO_MAX,
+  HOOK_MAX,
+  NAME_MAX,
+  PITCH_EXAMPLES,
+  STEP_FIELDS,
+  WEEKENDS_MAX,
+  clip,
+  validateDetails,
+  validateProfile,
+  type ProfileErrors,
+  type ProfileField,
+} from "@/lib/profile/rules";
+import type { Interest, Prompt } from "@/lib/profile/server";
+import { DetailsFields, readBirthday } from "./DetailsFields";
+import { Field, FieldError, Optional, describe, focusField, inputClass, useReady, useSave } from "./fields";
+import { PhotoField } from "./PhotoField";
+import { PromptField } from "./PromptField";
 
-/** Cuts by code points, like the database (HTML maxLength counts an emoji as two). */
-const clip = (v: string, max: number) => ([...v].length > max ? [...v].slice(0, max).join("") : v);
-import { PhotoError, preparePhoto } from "@/lib/profile/photo";
-import { createBrowserSupabase } from "@/lib/supabase/browser";
-import { Avatar } from "./Avatar";
+const STEP_TITLES = ["Who's coming?", "About you.", "A little more."];
+const ALL_FIELDS = STEP_FIELDS.flat();
 
 type Props = {
+  /** "welcome" is first run, in three steps; "edit" is everything on one page. */
   mode: "welcome" | "edit";
   userId: string;
   next?: string;
-  initial: {
-    name: string;
-    hook: string;
-    weekends: string;
-    instagram: string;
-    linkedin: string;
-    photoPath: string | null;
-    photoUrl: string | null;
-  };
-  /** Hosts also write a bio and choose whether their Instagram shows on their host profile. */
-  host?: { bio: string; showInstagram: boolean };
+  isHost: boolean;
+  photoUrl: string | null;
+  initial: ProfileInput;
+  options: { interests: Interest[]; prompts: Prompt[] };
 };
 
-function SaveButton({ busy, label }: { busy: boolean; label: string }) {
-  const { pending } = useFormStatus();
-  return (
-    <button
-      type="submit"
-      disabled={pending || busy}
-      className="pill-button w-full bg-sun text-ink-on-sun disabled:opacity-70"
-    >
-      {pending ? "Saving…" : label}
-    </button>
-  );
-}
-
-const fieldClass =
-  "focus-ring w-full rounded-[22px] border-2 border-moon-muted bg-transparent px-5 py-3 text-[17px] text-moon placeholder:text-moon-muted aria-[invalid=true]:border-sun";
-
-export function ProfileForm({ mode, userId, next = "", initial, host }: Props) {
-  const [state, action] = useFormState<SaveState, FormData>(saveProfile, { status: "idle" });
-  const errors = state.status === "error" ? state.errors : {};
-  const [name, setName] = useState(initial.name);
-  const [hook, setHook] = useState(initial.hook);
-  const [weekends, setWeekends] = useState(initial.weekends);
-  const [bio, setBio] = useState(host?.bio ?? "");
+/** Nothing is saved until the last step, and then all of it or none. */
+export function ProfileForm({ mode, userId, next = "/you", isHost, photoUrl, initial, options }: Props) {
+  const router = useRouter();
+  const form = useRef<HTMLFormElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const [values, setValues] = useState(initial);
+  const [answers, setAnswers] = useState<Record<string, string>>({ [initial.promptId]: initial.answer });
   const [example, setExample] = useState(0);
-  const [photoPath, setPhotoPath] = useState(initial.photoPath ?? "");
-  const [preview, setPreview] = useState<string | null>(initial.photoUrl);
   const [uploading, setUploading] = useState(false);
-  const [photoError, setPhotoError] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const formRef = useRef<HTMLFormElement>(null);
+  const { saving, errors, setErrors, clear, save } = useSave();
+  const ready = useReady();
+  const steps = mode === "welcome";
+  const [step, setStep] = useState(0);
+  const furthest = useRef(0);
+  const focusNext = useRef<ProfileField | null>(null);
 
-  async function onFile(file: File | undefined) {
-    if (!file) return;
-    setPhotoError(null);
-    setUploading(true);
-    try {
-      const blob = await preparePhoto(file);
-      const ext = blob.type === "image/webp" ? "webp" : "jpg";
-      const path = `${userId}/${crypto.randomUUID()}.${ext}`;
-      const { error } = await createBrowserSupabase()
-        .storage.from("avatars")
-        .upload(path, blob, { contentType: blob.type, upsert: false });
-      if (error) throw new PhotoError("That photo didn't upload. Check your connection and try again.");
-      setPhotoPath(path);
-      setPreview(URL.createObjectURL(blob));
-    } catch (e) {
-      setPhotoError(e instanceof PhotoError ? e.message : "That photo didn't upload. Check your connection and try again.");
-    } finally {
-      setUploading(false);
-      if (fileInput.current) fileInput.current.value = "";
-    }
-  }
+  const set = <K extends keyof ProfileInput>(key: K, value: ProfileInput[K]) => {
+    setValues((v) => ({ ...v, [key]: value }));
+    const field = ALL_FIELDS.find((f) => f === key);
+    if (field) clear(field);
+  };
 
-  // After a failed save, move focus to the first field with an error.
+  // First run: each step is a history entry, so the browser's Back works like the Back button.
   useEffect(() => {
-    if (state.status !== "error") return;
-    const first = (["name", "hook", "weekends", "instagram", "linkedin", "bio"] as const).find((f) => state.errors[f]);
-    if (first) formRef.current?.querySelector<HTMLElement>(`#${first}`)?.focus();
-  }, [state]);
+    if (!steps) return;
+    window.history.replaceState({ ...window.history.state, step: 0 }, "");
+    const onPop = (e: PopStateEvent) => {
+      const to = e.state?.step;
+      if (typeof to === "number" && to <= furthest.current) setStep(to);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [steps]);
+
+  const shown = useRef(0);
+  useEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    window.scrollTo(0, 0);
+    if (focusNext.current) focusField(focusNext.current);
+    else title.current?.focus();
+    focusNext.current = null;
+  }, [step]);
+
+  // Edit opened from a missing item on You ("/you/edit#bio").
+  useEffect(() => {
+    const field = ALL_FIELDS.find((f) => `#${f}` === window.location.hash);
+    if (ready && !steps && field) focusField(field);
+  }, [ready, steps]);
 
   // A new example pitch every few seconds while the field is empty (placeholder only).
   useEffect(() => {
-    if (hook) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
+    if (values.hook || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const t = window.setInterval(() => setExample((i) => (i + 1) % PITCH_EXAMPLES.length), 3500);
     return () => window.clearInterval(t);
-  }, [hook]);
+  }, [values.hook]);
 
-  const error = (f: keyof typeof errors) =>
-    errors[f] ? (
-      <p id={`${f}-error`} role="alert" className="text-[15px] font-semibold text-sun">
-        {errors[f]}
-      </p>
-    ) : null;
-  const label = "text-[15px] font-semibold text-moon-muted";
+  /** Shows errors and moves to the first one, opening the step that holds it. */
+  function showErrors(found: ProfileErrors) {
+    setErrors(found);
+    const first = ALL_FIELDS.find((f) => found[f]);
+    if (!first) return;
+    const at = STEP_FIELDS.findIndex((fields) => fields.includes(first));
+    if (steps && at !== step) {
+      focusNext.current = first;
+      window.history.go(at - step);
+    } else requestAnimationFrame(() => focusField(first));
+  }
 
-  const shownPhotoError = photoError ?? errors.photo ?? null;
+  /** The prompt on screen, or, when that one is blank, the one that has an answer: looking at the other never deletes it. */
+  function chosenAnswer() {
+    const filled = [values.promptId, ...Object.keys(answers)].find((id) => answers[id]?.trim());
+    return { promptId: filled ?? values.promptId, answer: filled ? answers[filled] : "" };
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (saving || uploading || !form.current) return;
+    const input = { ...values, birthDate: readBirthday(form.current), ...chosenAnswer() };
+    const found = { ...validateProfile(input).errors, ...validateDetails(input).errors };
+    const last = !steps || step === STEP_FIELDS.length - 1;
+    const here = last ? found : Object.fromEntries(STEP_FIELDS[step].flatMap((f) => (found[f] ? [[f, found[f]]] : [])));
+    if (Object.keys(here).length > 0) return showErrors(here);
+    setErrors({});
+    if (!last) {
+      furthest.current = Math.max(furthest.current, step + 1);
+      window.history.pushState({ ...window.history.state, step: step + 1 }, "");
+      return setStep(step + 1);
+    }
+    void save(
+      () => saveProfile(input),
+      () => (steps ? window.location.replace(next) : router.push(next)),
+      showErrors,
+    );
+  }
+
+  const section = (i: number) => (steps && step !== i ? "hidden" : "flex flex-col gap-6");
+  const label = steps && step < STEP_FIELDS.length - 1 ? "Next" : steps ? "Done" : "Save changes";
 
   return (
-    <form ref={formRef} action={action} noValidate className="flex flex-col gap-6">
-      <input type="hidden" name="mode" value={mode} />
-      <input type="hidden" name="next" value={next} />
-      <input type="hidden" name="photo_path" value={photoPath} />
-
-      <div className="flex items-center gap-5">
-        <Avatar name={name} url={preview} size={96} />
-        <div className="flex flex-col items-start gap-2">
-          <label
-            htmlFor="photo"
-            className="pill-button cursor-pointer border-2 border-moon-muted text-moon focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-[3px] focus-within:outline-sun"
-          >
-            {uploading ? "Uploading…" : preview ? "Change photo" : "Add a photo"}
-            <input
-              ref={fileInput}
-              id="photo"
-              type="file"
-              accept={PHOTO_ACCEPT}
-              className="sr-only"
-              disabled={uploading}
-              aria-describedby={shownPhotoError ? "photo-error" : undefined}
-              onChange={(e) => onFile(e.target.files?.[0])}
-            />
-          </label>
-          {preview && !uploading ? (
-            <button
-              type="button"
-              onClick={() => {
-                setPhotoPath("");
-                setPreview(null);
-              }}
-              className="focus-ring min-h-[44px] rounded-full px-3 text-[15px] font-semibold text-moon-muted underline underline-offset-4"
-            >
-              Remove photo
-            </button>
-          ) : null}
-        </div>
-      </div>
-      {shownPhotoError ? (
-        <p id="photo-error" role="alert" className="-mt-3 text-[15px] font-semibold text-sun">
-          {shownPhotoError}
-        </p>
-      ) : null}
-
-      <div className="flex flex-col gap-2">
-        <label htmlFor="name" className="text-[15px] font-semibold text-moon-muted">
-          First name
-        </label>
-        <input
-          id="name"
-          name="name"
-          type="text"
-          autoComplete="given-name"
-          value={name}
-          onChange={(e) => setName(clip(e.target.value, NAME_MAX))}
-          aria-invalid={errors.name ? true : undefined}
-          aria-describedby={errors.name ? "name-error" : undefined}
-          className={`${fieldClass} min-h-[52px]`}
-        />
-        {errors.name ? (
-          <p id="name-error" role="alert" className="text-[15px] font-semibold text-sun">
-            {errors.name}
-          </p>
-        ) : null}
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <label htmlFor="hook" className={label}>
-          Your one-line pitch
-        </label>
-        <p id="hook-hint" className="text-[15px] text-moon-muted">
-          Imagine you&apos;re being introduced to the table. Pitch yourself in one line.
-        </p>
-        <textarea
-          id="hook"
-          name="hook"
-          rows={2}
-          placeholder={PITCH_EXAMPLES[example]}
-          value={hook}
-          onChange={(e) => setHook(clip(e.target.value, HOOK_MAX))}
-          aria-invalid={errors.hook ? true : undefined}
-          aria-describedby={errors.hook ? "hook-hint hook-error" : "hook-hint hook-count"}
-          className={`${fieldClass} resize-none`}
-        />
-        <p id="hook-count" className="text-right text-[13px] font-medium text-moon-muted">
-          {[...hook].length}/{HOOK_MAX}
-        </p>
-        {error("hook")}
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <label htmlFor="weekends" className={label}>
-          Find me on weekends… <span className="font-medium">(optional)</span>
-        </label>
-        <input
-          id="weekends"
-          name="weekends"
-          type="text"
-          placeholder="…at the Sunday flea market"
-          value={weekends}
-          onChange={(e) => setWeekends(clip(e.target.value, WEEKENDS_MAX))}
-          aria-invalid={errors.weekends ? true : undefined}
-          aria-describedby={errors.weekends ? "weekends-error" : undefined}
-          className={`${fieldClass} min-h-[52px]`}
-        />
-        {error("weekends")}
-      </div>
-
-      <fieldset className="flex flex-col gap-4">
-        <legend className="text-[17px] font-semibold text-moon">Instagram and LinkedIn</legend>
-        <p id="links-hint" className="-mt-2 text-[15px] text-moon-muted">
-          Only you, huco and the hosts of events you request see these. Paid events need one.
-        </p>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="instagram" className={label}>
-            Instagram handle
-          </label>
-          <input
-            id="instagram"
-            name="instagram"
-            type="text"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="@yourname"
-            defaultValue={initial.instagram}
-            aria-invalid={errors.instagram ? true : undefined}
-            aria-describedby={errors.instagram ? "links-hint instagram-error" : "links-hint"}
-            className={`${fieldClass} min-h-[52px]`}
-          />
-          {error("instagram")}
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="linkedin" className={label}>
-            LinkedIn profile link
-          </label>
-          <input
-            id="linkedin"
-            name="linkedin"
-            type="url"
-            inputMode="url"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="linkedin.com/in/yourname"
-            defaultValue={initial.linkedin}
-            aria-invalid={errors.linkedin ? true : undefined}
-            aria-describedby={errors.linkedin ? "links-hint linkedin-error" : "links-hint"}
-            className={`${fieldClass} min-h-[52px]`}
-          />
-          {error("linkedin")}
-        </div>
-      </fieldset>
-
-      {host ? (
-        <fieldset className="flex flex-col gap-4">
-          <legend className="text-[17px] font-semibold text-moon">Your host profile</legend>
-          <div className="flex flex-col gap-2">
-            <label htmlFor="bio" className={label}>
-              Short bio
-            </label>
-            <textarea
-              id="bio"
-              name="bio"
-              rows={4}
-                  value={bio}
-              onChange={(e) => setBio(clip(e.target.value, BIO_MAX))}
-              aria-invalid={errors.bio ? true : undefined}
-              aria-describedby={errors.bio ? "bio-error" : "bio-count"}
-              className={`${fieldClass} resize-none`}
-            />
-            <p id="bio-count" className="text-right text-[13px] font-medium text-moon-muted">
-              {[...bio].length}/{BIO_MAX}
-            </p>
-            {error("bio")}
+    <form ref={form} onSubmit={submit} noValidate aria-busy={saving} className="flex flex-1 flex-col gap-8">
+      {steps ? (
+        <div className="flex flex-col gap-6">
+          <div className="flex min-h-[44px] items-center justify-between">
+            <div role="img" aria-label={`Step ${step + 1} of ${STEP_FIELDS.length}`} className="flex gap-1.5">
+              {STEP_FIELDS.map((_, i) => (
+                <span key={i} className={`h-1.5 w-7 rounded-full ${i < step ? "bg-mint" : i === step ? "bg-sun" : "bg-edge"}`} />
+              ))}
+            </div>
+            {step > 0 ? (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => window.history.back()}
+                className="focus-ring min-h-[44px] rounded-full px-3 text-[17px] font-semibold text-moon-muted"
+              >
+                Back
+              </button>
+            ) : null}
           </div>
-          <label className="flex min-h-[44px] items-center gap-3 text-[17px] text-moon">
-            <input
-              type="checkbox"
-              name="show_instagram"
-              defaultChecked={host.showInstagram}
-              className="focus-ring h-6 w-6 accent-[#B9F2C6]"
-            />
-            Show my Instagram on my host profile
-          </label>
-        </fieldset>
+          <h1 ref={title} tabIndex={-1} className="display text-[64px] outline-none">
+            {STEP_TITLES[step]}
+          </h1>
+        </div>
       ) : null}
 
-      {errors.form ? (
-        <p role="alert" className="text-[15px] font-semibold text-sun">
-          {errors.form}
-        </p>
-      ) : null}
-      <SaveButton busy={uploading} label={mode === "edit" ? "Save changes" : "Done"} />
+      <div className={section(0)}>
+        <PhotoField
+          userId={userId}
+          name={values.name}
+          initialUrl={photoUrl}
+          onPath={(path) => set("photoPath", path)}
+          uploading={uploading}
+          onUploading={setUploading}
+          errors={errors}
+        />
+        <Field field="name" label="First name" errors={errors}>
+          <input
+            id="name"
+            type="text"
+            autoComplete="given-name"
+            value={values.name}
+            onChange={(e) => set("name", clip(e.target.value, NAME_MAX))}
+            {...describe("name", errors)}
+            className={`${inputClass} min-h-[56px]`}
+          />
+        </Field>
+        <Field field="hook" label="Your one-line pitch" errors={errors}>
+          <p id="hook-hint" className="text-[15px] text-moon-muted">
+            Imagine you&apos;re being introduced to the table. Pitch yourself in one line.
+          </p>
+          <textarea
+            id="hook"
+            rows={2}
+            placeholder={PITCH_EXAMPLES[example]}
+            value={values.hook}
+            onChange={(e) => set("hook", clip(e.target.value, HOOK_MAX))}
+            {...describe("hook", errors, "hook-hint hook-count")}
+            className={`${inputClass} resize-none`}
+          />
+          <p id="hook-count" className="text-right text-[13px] font-medium text-moon-muted">
+            {[...values.hook].length}/{HOOK_MAX}
+          </p>
+        </Field>
+      </div>
+
+      <div className={section(1)}>
+        <DetailsFields
+          birthDate={initial.birthDate}
+          onBirthday={() => clear("birthday")}
+          profession={values.profession}
+          onProfession={(v) => set("profession", v)}
+          options={options.interests}
+          interests={values.interests}
+          onInterests={(v) => set("interests", v)}
+          errors={errors}
+        />
+      </div>
+
+      <div className={section(2)}>
+        <PromptField
+          prompts={options.prompts}
+          promptId={values.promptId}
+          onPrompt={(id) => set("promptId", id)}
+          answer={answers[values.promptId] ?? ""}
+          onAnswer={(v) => setAnswers((a) => ({ ...a, [values.promptId]: v }))}
+          errors={errors}
+        />
+        <Field
+          field="bio"
+          label={
+            <>
+              Short bio <Optional />
+            </>
+          }
+          errors={errors}
+        >
+          {isHost ? (
+            <p id="bio-hint" className="text-[15px] text-moon-muted">
+              Everyone can read it on your host profile.
+            </p>
+          ) : null}
+          <textarea
+            id="bio"
+            rows={3}
+            value={values.bio}
+            onChange={(e) => set("bio", clip(e.target.value, BIO_MAX))}
+            {...describe("bio", errors, isHost ? "bio-hint bio-count" : "bio-count")}
+            className={`${inputClass} resize-none`}
+          />
+          <p id="bio-count" className="text-right text-[13px] font-medium text-moon-muted">
+            {[...values.bio].length}/{BIO_MAX}
+          </p>
+        </Field>
+        <Field
+          field="weekends"
+          label={
+            <>
+              Find me on weekends… <Optional />
+            </>
+          }
+          errors={errors}
+        >
+          <input
+            id="weekends"
+            type="text"
+            placeholder="…at the Sunday flea market"
+            value={values.weekends}
+            onChange={(e) => set("weekends", clip(e.target.value, WEEKENDS_MAX))}
+            {...describe("weekends", errors)}
+            className={`${inputClass} min-h-[56px]`}
+          />
+        </Field>
+        <fieldset className="flex min-w-0 flex-col gap-4">
+          <legend className="mb-2 text-[17px] font-semibold text-moon">Instagram and LinkedIn</legend>
+          <p id="links-hint" className="text-[15px] text-moon-muted">
+            Only you, huco and the hosts of events you request see these. Paid events need one.
+          </p>
+          <Field field="instagram" label="Instagram handle" errors={errors}>
+            <input
+              id="instagram"
+              type="text"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="@yourname"
+              value={values.instagram}
+              onChange={(e) => set("instagram", e.target.value)}
+              {...describe("instagram", errors, "links-hint")}
+              className={`${inputClass} min-h-[56px]`}
+            />
+          </Field>
+          <Field field="linkedin" label="LinkedIn profile link" errors={errors}>
+            <input
+              id="linkedin"
+              type="url"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="linkedin.com/in/yourname"
+              value={values.linkedin}
+              onChange={(e) => set("linkedin", e.target.value)}
+              {...describe("linkedin", errors, "links-hint")}
+              className={`${inputClass} min-h-[56px]`}
+            />
+          </Field>
+          {isHost ? (
+            <label className="flex min-h-[44px] items-center gap-3 text-[17px] text-moon">
+              <input
+                type="checkbox"
+                checked={values.showInstagram}
+                onChange={(e) => set("showInstagram", e.target.checked)}
+                className="focus-ring h-6 w-6 accent-[#B9F2C6]"
+              />
+              Show my Instagram on my host profile
+            </label>
+          ) : null}
+        </fieldset>
+      </div>
+
+      <div className="mt-auto flex flex-col gap-4">
+        <FieldError field="form" errors={errors} />
+        <button
+          type="submit"
+          disabled={!ready || saving || uploading}
+          className="pill-button min-h-[60px] w-full bg-sun text-ink-on-sun disabled:opacity-70"
+        >
+          {saving ? "Saving…" : label}
+        </button>
+      </div>
     </form>
   );
 }

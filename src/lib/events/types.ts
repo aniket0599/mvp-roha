@@ -45,7 +45,7 @@ export type JoinState =
   | { kind: "past" }
   | { kind: "full" }
   | { kind: "signed-out" }
-  | { kind: "request"; paid: boolean; question: string | null; needsSocial: boolean };
+  | { kind: "request"; paid: boolean; question: string | null; needsSocial: boolean; needsDetails?: boolean };
 
 /** Everything the guest page shows. Venue name and address only when the viewer may read them. */
 export interface EventPageData {

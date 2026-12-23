@@ -29,7 +29,7 @@ test("a new member signs in and switches tabs", async ({ page }) => {
   const screens = [
     { tab: "Events", path: "/events", heading: "What's on" },
     { tab: "Waves", path: "/waves", heading: "No waves yet." },
-    { tab: "You", path: "/you", heading: "Smokey" },
+    { tab: "You", path: "/you", heading: "How people see you." },
   ];
 
   for (const screen of screens) {
@@ -45,7 +45,7 @@ test("a new member signs in and switches tabs", async ({ page }) => {
   await page.goForward();
   await expect(page).toHaveURL("/you");
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "Smokey" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /^Smokey, \d+$/ })).toBeVisible();
   await expect(page.getByText("Your first stamp comes at the door.")).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();

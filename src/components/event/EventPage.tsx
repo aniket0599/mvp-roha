@@ -12,6 +12,15 @@ function line(text: string) {
   return <p className="text-[17px] font-semibold text-moon-muted">{text}</p>;
 }
 
+/** "Request to join" that goes somewhere else first, then back to this event. */
+function requestLink(first: string, code: string) {
+  return (
+    <a href={`${first}?next=${encodeURIComponent(`/e/${code}`)}`} className="pill-button w-full bg-sun text-ink-on-sun">
+      Request to join
+    </a>
+  );
+}
+
 /** Who's going: faces first. Photos come through the stable avatar route. */
 function WhosGoing({ guests }: { guests: Guest[] }) {
   if (guests.length <= 1) return line("You're the first one in.");
@@ -160,12 +169,10 @@ function Join({ event }: { event: EventPageData }) {
     case "full":
       return line("All spots are taken.");
     case "signed-out":
-      return (
-        <a href={`/sign-in?next=${encodeURIComponent(`/e/${event.code}`)}`} className="pill-button w-full bg-sun text-ink-on-sun">
-          Request to join
-        </a>
-      );
+      return requestLink("/sign-in", event.code);
     case "request":
+      // Birthday and interests first (sprint 07), then back here.
+      if (j.needsDetails) return requestLink("/details", event.code);
       return <RequestForm eventId={event.id} paid={j.paid} question={j.question} needsSocial={j.needsSocial} />;
   }
 }

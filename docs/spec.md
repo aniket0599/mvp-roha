@@ -1,6 +1,6 @@
-# huco — MVP spec v0.3
+# huco — MVP spec v0.4
 
-Source: the PRD "huco — MVP PRD v0.1", updated 23 Nov 2026 and re-planned 30 Nov 2026 with the founder. When the PRD changes, update this file.
+Source: the PRD "huco — MVP PRD v0.1", updated 23 Nov 2026 and re-planned 30 Nov 2026 with the founder. When the PRD changes, update this file. People (sprints 07 and 08) was added on 23 Dec 2026 from `docs/people-prd.md`; its rules are in `docs/people-guardrails.md`.
 
 ## North star
 
@@ -39,6 +39,8 @@ Mobile web app for the pilot; the host side is laid out for a laptop too. Re-pla
 |---|---|---|---|
 | Sign-in | Member, host | P0 | Google only, 18+. Email sign-in links are switched off for the pilot (the code path stays, unused). No phone number in the pilot (asked for when WhatsApp arrives). No SMS OTP; WhatsApp sign-in after incorporation |
 | Profile with standing | Member | P0 | Photo, name, a one-line pitch (required, 90 characters), "Find me on weekends…" (optional, 60); show-up count, streak per community, Regular badge. Instagram handle and LinkedIn URL are private (`member_contacts`): only the member, huco and the host of an event they requested see them; at least one is needed to request a paid event (decided 5 Dec) |
+| Richer profile (sprint 07) | Member | P0 | Birthday (required, 18+; only age is ever shown), what you do (optional, 60), interests from a fixed list of 13 (1–8), one optional prompt answer (120), a bio for every member (300). You shows "How people see you", completeness out of 5 (photo, pitch, bio, 3+ interests, a prompt) and a "Show me in People" switch. Members from before are asked once on next open; "Later" works once, and it's required before requesting an event (decided 23 Dec) |
+| People (sprint 08) | Member | P0 | Replaces the empty Waves tab. Signed-in members browse everyone on huco who hasn't turned off "Show me in People" or been blocked (either way), one person at a time, full screen: photo or initials, first name, age, what they do, the reason (shared interests, "Met at …", or "Someone outside your usual" on every 5th person) and show-ups, then pitch, interests, bio, prompt and weekends. "Would love to meet" is private; a pop-up appears only when it's mutual and both are in the same upcoming event. Nobody is ever told about a one-sided wish. Report and Block. Logged-out visitors are sent to sign in; old Waves links redirect. Never shown: upcoming plans, venue, contacts, date of birth (decided 23 Dec) |
 | Host profile and Verified badge | Member, host | P0 | Public page per host, linked from every event page and the waiting page: photo, name, pitch, bio (300 characters), Instagram if the host chooses to show it, events hosted and total show-ups. "Verified host" = `profiles.is_host` (set only by huco): "Verified by huco. We've met this host." (decided 5 Dec) |
 | Host: create and edit an event | Host | P0 | Modelled on Luma and Partiful. Cover photo plus up to 6 photos (Supabase Storage), title, date and time, venue name and address (address visible only to members who are in), description, what to expect, who it's for, price and UPI ID, capacity, approval on or off, one custom question. Poster preview as guests will see it; share link |
 | Host dashboard | Host | P0 | Guests grouped by status with counts: Requests, Approved: awaiting payment (hours since approval), Payment to check (reference and screenshot), In. Approve, decline, confirm payment, release seat; edit event |
@@ -47,7 +49,7 @@ Mobile web app for the pilot; the host side is laid out for a laptop too. Re-pla
 | You're in | Member | P0 | Venue, address, time and what to expect unlock; guest list of who's going |
 | Notification emails | Everyone | P0 | From hello@huco.space (see below) |
 | Check-in | Member, host | P0 (lite) | Host taps names at the door; QR pass later |
-| After the event | Member | P0 (lite) | Mutual waves among checked-in attendees |
+| After the event | Member | Parked | Waves and their 7-day window, until after 2 Jan (decided 23 Dec). People shows "Met at …" meanwhile |
 | Safety | Everyone | P0 (lite) | Report, block, host removes a member |
 | Host update to everyone going | Host | P0 (lite) | One email to everyone who is in |
 | Home-screen install, QR entry pass | Member | After 12 Dec | The app is already installable (sprint 00); the prompt and the offline pass come after 11 Dec |
@@ -102,12 +104,12 @@ Sent from hello@huco.space through Google Workspace SMTP (app password in `.env.
 | Declined | Member | The host declines (kind; no payment was made) |
 | Seat released | Member | The host releases an approved seat |
 | Reminder | Member | The day before the event |
-| Waves | Member | After the event: wave at the people you met |
+| Waves | Member | After the event: wave at the people you met (parked until after 2 Jan) |
 | Update from the host | Everyone going | The host sends an update |
 
 ## Flows
 
-**Member:** open the share link or the event list → sign in with Google → pick an event → answer the host's question (paid: add Instagram or LinkedIn) → request → email "request received"; the page says "Waiting for <host>" with Meet your host and What to expect → host approves → (paid) email "approved: pay to lock your seat" → pay the price by UPI, paste the reference or add a screenshot → host confirms → email "you're in" with venue, address, time and what to expect; the guest list opens → reminder the day before → host taps them in at the door (show-ups and streak go up) → after the event, wave at checked-in attendees; mutual if both wave.
+**Member:** open the share link or the event list → sign in with Google → pick an event → answer the host's question (paid: add Instagram or LinkedIn) → request → email "request received"; the page says "Waiting for <host>" with Meet your host and What to expect → host approves → (paid) email "approved: pay to lock your seat" → pay the price by UPI, paste the reference or add a screenshot → host confirms → email "you're in" with venue, address, time and what to expect; the guest list opens → reminder the day before → host taps them in at the door (show-ups and streak go up) → after the event, wave at checked-in attendees; mutual if both wave (parked until after 2 Jan).
 
 **Host:** sign in with Google (the founder turns on `is_host`) → create the event (cover and photos, details, venue and address, price and UPI ID, capacity, approval on or off, one question) → check the poster preview → share the link → see requests with answers, profile and social links → approve or decline → (paid) check each payment in their UPI app and confirm it, or release a seat that isn't paid → send an update to everyone going → tap people in at the door → see who came.
 
@@ -121,13 +123,18 @@ Visible on every profile from day one. Earned only from verified check-ins.
 - No points and no leaderboard in v1.
 - Requesting, paying and not coming: nothing shown publicly; the host sees reliability.
 - Regulars get first claim on capped events.
+- Exception (23 Dec): the show-up count in People counts events you were `in` that have ended. Stamps, streak and Regular still come from `check_ins`.
 - Calculated from `check_ins`, never stored as an editable number.
 
 ## Data model
 
 | Table | Holds |
 |---|---|
-| users, profiles | Identity, photo, one-line pitch (`hook`), weekends line, host bio and "show my Instagram" |
+| users, profiles | Identity, photo, one-line pitch (`hook`), weekends line, what you do, bio and "show my Instagram" |
+| member_private | Private, owner only: date of birth (others only ever get an age), "Show me in People", when "Later" was used |
+| interests, profile_interests | The fixed list of 13 and who picked what (1–8) |
+| prompts, prompt_answers | Short prompts and one optional answer |
+| wishes, wish_dismissals (sprint 08) | "Would love to meet", readable only by the sender; dismissed mutual pop-ups |
 | member_contacts | Private: Instagram handle, LinkedIn URL (phone later); owner, huco and hosts of events they requested |
 | communities | Created from a host's events; name, about, host |
 | events | Cover and up to 6 photos, title, date and time, venue name, description, what to expect, who it's for, capacity, approval on or off, price (0 = free), one custom question; address and host UPI ID kept private until you're in |
@@ -155,4 +162,5 @@ Source of truth: "Revised plan for the first event on 12 Dec" in `docs/architect
 - 11 Dec: freeze at 6 pm; the reminder email goes out.
 - 12 Dec: first event; waves open that night.
 - If behind on 8 Dec: waves ship on 13 Dec and open the day after the event; check-in falls back to the founder marking names in the host page. The 8 Dec link date does not move.
+- 24–31 Dec: People, sprints 07 and 08, live before the baking workshop on Sat 2 Jan 2027; freeze Thu 31 Dec, 6 pm IST. If 08 slips, 07 ships on 31 Dec and 08 on 3 Jan (decided 23 Dec).
 - After 12 Dec: the 8-week pilot season with 5–10 hosts; go-or-change decision at its end, including native apps.

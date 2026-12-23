@@ -52,9 +52,13 @@ Source of truth: "Revised plan for the first event on 12 Dec" in `docs/architect
 | 04 | Go live (founder setup): hosted Supabase, Google OAuth for production, Vercel on huco.space, Workspace SMTP, CI; first deploy 6 Dec | 5–6 Dec | Not started |
 | 05 | Approve first, then pay; host profile with Verified badge; richer member profile (pitch, weekends, Instagram/LinkedIn private to hosts) | 5–7 Dec | Passed QA round 2 (5 Dec); migrations to push to huco-prod after merge |
 | — | Host walkthrough on production: real event, full paid join on real phones | 7 Dec | |
-| 06 lite | Check-in by tapping names, reminder email, mutual waves, report, block, remove member, host update email | 8–10 Dec | Not started |
+| 06 lite | Check-in by tapping names, reminder email, mutual waves, report, block, remove member, host update email  (waves parked 23 Dec) | 8–10 Dec | Not started |
 | — | Freeze (6 pm; reminder email goes out) | 11 Dec | |
 | — | First event; waves open that night | 12 Dec | |
+| 07 | People profiles: birthday, what you do, interests, prompt, bio for all; How people see you, completeness, Show me in People | 24–26 Dec | Passed QA round 2 (23 Dec); preview and release waiting |
+| 08 | People tab: full-screen people, reasons, Would love to meet, mutual pop-up, report and block | 27–29 Dec | Not started; needs 07 passed |
+| — | Production release and freeze (6 pm IST) | 31 Dec | |
+| — | Baking workshop | 2 Jan | |
 
 ## Cost note
 

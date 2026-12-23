@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { signIn, signUp, uniqueEmail } from "./helpers";
+import { fillDetails, signIn, signUp, uniqueEmail } from "./helpers";
 import { E3, MAYA, avatarFiles, clientAs, eventCount, signInAs, userIdByName } from "./admin";
 
 const JPEG = readFileSync("supabase/seed-assets/maya.jpg");
@@ -33,7 +33,7 @@ test("first run: 18+, profile errors, then back to the shared event", async ({ p
   // Required fields: inline, announced, focus on the first error, typed text kept.
   await page.getByLabel("Your one-line pitch").fill("Swims in winter");
   await page.getByLabel("First name").fill("   ");
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Add your first name." })).toBeVisible();
   await expect(page.getByLabel("First name")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByLabel("First name")).toBeFocused();
@@ -41,6 +41,9 @@ test("first run: 18+, profile errors, then back to the shared event", async ({ p
   await noSeriousAxe(page);
 
   await page.getByLabel("First name").fill(name);
+  await page.getByRole("button", { name: "Next" }).click();
+  await fillDetails(page);
+  await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Done" }).click();
   // /events/<id> now redirects to the event's share link (sprint 02).
   await expect(page).toHaveURL(/\/e\/[a-hjkmnp-z2-9]{8}$/);
@@ -188,7 +191,8 @@ test("profile: pitch, weekends and private links; hosts add a bio and choose to 
   await expect(page.getByText("Plays the ukulele badly")).toBeVisible();
   await page.goto("/you/edit");
   await expect(page.getByText("Imagine you're being introduced to the table. Pitch yourself in one line.")).toBeVisible();
-  await expect(page.getByLabel("Short bio")).toHaveCount(0); // members don't have a host profile
+  await expect(page.getByLabel("Short bio")).toBeVisible(); // every member since sprint 07
+  await expect(page.getByLabel("Show my Instagram on my host profile")).toHaveCount(0);
   await page.getByLabel("Your one-line pitch").fill("x".repeat(91));
   expect((await page.getByLabel("Your one-line pitch").inputValue()).length).toBe(90);
   // QA B1: an emoji is one character, as in the database (not two, as HTML maxLength counts).

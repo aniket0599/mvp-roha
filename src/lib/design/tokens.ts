@@ -9,6 +9,8 @@ export const colors = {
   sun: "#FBE47A",
   "ink-on-sun": "#2B2200",
   "deep-lilac": "#3B2A86",
+  // Edges of fields and unselected chips on Night: 3.6:1, so controls are visible.
+  edge: "#7467A8",
 } as const;
 
 export type ColorToken = keyof typeof colors;

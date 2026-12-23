@@ -9,7 +9,9 @@ const EMAIL = <TextLink href="mailto:hello@huco.space">hello@huco.space</TextLin
 
 const summary = [
   "We collect your name and email from Google, the profile you fill in, your event requests and the payment proof you give a host.",
-  "People at your events see your name, photo, pitch and show-ups. Never your email, phone, Instagram or LinkedIn; only the host of an event you request sees your Instagram or LinkedIn.",
+  "People in the same events as you, and hosts of events you request, see your name, photo, pitch, bio, what you do, interests and prompt answer. A host's bio is public.",
+  "Only you and huco see your birthday.",
+  "Other members never see your email, phone, Instagram or LinkedIn; only the host of an event you request sees your Instagram or LinkedIn.",
   "huco never takes your money. You pay hosts directly by UPI.",
   "We don't sell your data, show you ads or use your data to train AI.",
   <>Email {EMAIL} to see, fix or delete your data.</>,
@@ -45,14 +47,16 @@ const sections: LegalSectionDef[] = [
         <li>From Google sign-in: your name, email address and profile photo.</li>
         <li>Technical data: our sign-in and hosting providers record your IP address and browser type, to keep accounts secure and the service running.</li>
         <li>
-          Your profile: the name and photo you choose, your one-line pitch, an optional &ldquo;Find me on weekends&rdquo; line, and your
-          confirmation that you are 18 or over.
+          Your profile: the name and photo you choose, your one-line pitch, your birthday, what you&apos;re into (from our list), and your
+          confirmation that you are 18 or over. If you add them: what you do, a short bio, your answer to a prompt, and a &ldquo;Find me on
+          weekends&rdquo; line.
         </li>
+        <li>Your choice about being shown in People, a part of huco that opens soon.</li>
         <li>Your Instagram handle and LinkedIn profile link, if you add them. At least one is needed to request a paid event.</li>
         <li>Event requests, and your answers to a host&apos;s question.</li>
         <li>For paid events: the 12-digit UPI reference or the payment screenshot you give as proof.</li>
         <li>Attendance: which events you were approved for and turned up to, which make up your show-ups and streaks.</li>
-        <li>Records of what you do in the app, such as &ldquo;sent a request&rdquo;, kept in our own database to improve huco.</li>
+        <li>Records of what you do in the app, such as &ldquo;sent a request&rdquo; or which interests you picked, kept in our own database to improve huco.</li>
         <li>The emails we send you, and whether they were delivered.</li>
       </LegalList>
     ),
@@ -99,6 +103,10 @@ const sections: LegalSectionDef[] = [
           people safe, and improve huco.
         </p>
         <p>
+          We use your birthday to check that you&apos;re 18 or over and to work out your age. What you do, your interests, bio and prompt
+          answer give the people you meet something to talk about.
+        </p>
+        <p>
           We rely on your consent, which you give when you sign in and when you join an event. You can withdraw it at any time by asking
           us to delete your account; withdrawing doesn&apos;t affect what happened before.
         </p>
@@ -111,9 +119,12 @@ const sections: LegalSectionDef[] = [
     body: (
       <LegalList>
         <li>
-          People going to the same events as you see your name, photo, pitch, weekends line, your show-ups, streaks and Regular badge,
-          and that you&apos;re going.
+          People going to the same events as you see your name, photo, pitch, bio, what you do, interests, prompt answer, weekends
+          line, your show-ups, streaks and Regular badge, and that you&apos;re going.
         </li>
+        <li>The hosts of an event you request see the same profile.</li>
+        <li>If you host, your bio is public: anyone can read it on your host profile, signed in or not.</li>
+        <li>Only you and huco see your birthday, and whether you&apos;ve chosen to be shown in People.</li>
         <li>A host sees your request, your answers and your payment proof for their own events.</li>
         <li>
           Your Instagram and LinkedIn are seen only by you, huco, and the host of an event you&apos;ve requested, so they can decide on
@@ -265,5 +276,5 @@ const sections: LegalSectionDef[] = [
 ];
 
 export default function PrivacyPage() {
-  return <LegalDocument title="Privacy" updated="5 December 2026" summary={summary} sections={sections} />;
+  return <LegalDocument title="Privacy" updated="31 December 2026" summary={summary} sections={sections} />;
 }

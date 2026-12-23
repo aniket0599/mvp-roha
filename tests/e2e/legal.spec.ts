@@ -42,7 +42,7 @@ for (const { path, title } of [
     await page.goto(path);
     await expect(page).toHaveURL(path);
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-    await expect(page.getByText("Last updated 5 December 2026")).toBeVisible();
+    await expect(page.getByText(`Last updated ${path === "/privacy" ? "31" : "5"} December 2026`)).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "In plain words" })).toBeVisible();
 
     const text = await page.locator("body").innerText();

@@ -30,3 +30,14 @@ Out of scope for sprint 05 (decided 5 Dec 2026, approve first then pay):
 - "Browse more events" on the waiting page: when there are enough events to browse.
 - LinkedIn verification (checking a link is really the member's): if hosts see fake profiles.
 - More profile prompts beyond the pitch and "Find me on weekends…": after we see which prompts get filled in.
+
+Parked on 23 Dec 2026 (People, `docs/people-prd.md`):
+
+- Past events redesign, with "People who came" and past tables on a person: when the new design is ready, after 2 Jan. The current list (8 Dec) stays untouched until then.
+- Notes to the table and from the table (always optional): after 2 Jan, once people use People.
+- Waves and their 7-day window after an event: after 2 Jan, once "Met at …" shows people look for each other.
+- Moments and their emails: after waves work.
+- Cached People feed: if the first page takes over 300 ms with real numbers.
+- Mandatory photos: once most members have one.
+- Member-suggested interests: once the list of 13 is clearly missing something.
+- Grand Prix team pairing: its own sprint, before the Grand Prix.
