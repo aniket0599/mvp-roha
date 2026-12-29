@@ -5,6 +5,10 @@
 -- sprints/07-people-profiles/release.md. Only new requests are checked, so nobody who has
 -- already asked, been approved or is in gets stuck.
 --
+-- It also closes a leak: a request in someone else's name got a different error depending on
+-- that person. Undoing this file must keep that check ("requests are for yourself"), so add it
+-- back at the top of the function below, and leave the revoke on waves in place.
+--
 -- Down step (the function as it was in 20261204000000):
 --   create or replace function private.guard_new_request() returns trigger
 --   language plpgsql set search_path = '' as $$
@@ -47,6 +51,11 @@ begin
   if current_user not in ('authenticated', 'anon') then
     return new;
   end if;
+  -- First, and always the same: this runs before the insert policy, and every check below
+  -- would otherwise tell a stranger whether this person has asked, is in, or has a birthday.
+  if new.user_id is distinct from auth.uid() then
+    raise exception 'requests are for yourself' using errcode = '42501';
+  end if;
   select * into e from private.event_for_request(new.event_id);
   if e.status is distinct from 'published' then
     raise exception 'this event isn''t open' using errcode = '23514';
@@ -74,3 +83,7 @@ begin
   return new;
 end;
 $$;
+
+-- Waves are parked: nobody writes them. Their errors told any member who had been marked at an
+-- event, and named a block. Undoing this file keeps this revoke and the identity check above.
+revoke insert, update, delete, truncate on public.waves from anon, authenticated;
