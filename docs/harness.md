@@ -56,7 +56,7 @@ Source of truth: "Revised plan for the first event on 12 Dec" in `docs/architect
 | — | Freeze (6 pm; reminder email goes out) | 11 Dec | |
 | — | First event; waves open that night | 12 Dec | |
 | 07 | People profiles: birthday, what you do, interests, prompt, bio for all; How people see you, completeness, Show me in People | 24–26 Dec | Passed QA round 2 (23 Dec); preview and release waiting |
-| 08 | People tab: full-screen people, reasons, Would love to meet, mutual pop-up, report and block | 27–29 Dec | Not started; needs 07 passed |
+| 08 | People tab: full-screen people, reasons, Would love to meet, mutual pop-up, report and block; host marks who came | From 29 Dec, no fixed release date | Contract in review |
 | — | Production release and freeze (6 pm IST) | 31 Dec | |
 | — | Baking workshop | 2 Jan | |
 
