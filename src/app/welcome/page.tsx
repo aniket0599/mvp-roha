@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createSessionClient } from "@/lib/supabase/server";
-import { getMyProfile } from "@/lib/profile/server";
+import { getMyDetails, getMyProfile, getProfileOptions, toProfileInput } from "@/lib/profile/server";
 import { safeNext } from "@/lib/routes";
 import { ProfileForm } from "@/components/profile/ProfileForm";
 import { PageViewTracker } from "@/components/PageViewTracker";
@@ -10,7 +10,7 @@ import { confirmAdult, declineAdult } from "./actions";
 export const metadata = { title: "Welcome · huco" };
 export const dynamic = "force-dynamic";
 
-/** First run: the 18+ question, then one profile step. */
+/** First run: the 18+ question, then the profile in three steps. */
 export default async function WelcomePage({ searchParams }: { searchParams: { next?: string } }) {
   const next = safeNext(searchParams.next);
   const supabase = createSessionClient();
@@ -47,23 +47,18 @@ export default async function WelcomePage({ searchParams }: { searchParams: { ne
   // Only the given name from Google, never the family name or the Google photo.
   const givenName = typeof user.user_metadata?.given_name === "string" ? user.user_metadata.given_name.slice(0, 40) : "";
 
+  const [details, options] = await Promise.all([getMyDetails(supabase, user.id), getProfileOptions(supabase)]);
+
   return (
-    <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col justify-end gap-8 px-5 pb-12 pt-16">
-      <h1 className="display text-[76px]">Who&apos;s coming?</h1>
+    <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col px-5 pb-8 pt-6">
       <ProfileForm
         mode="welcome"
         userId={user.id}
         next={next}
-        host={profile.isHost ? { bio: profile.bio ?? "", showInstagram: profile.showInstagram } : undefined}
-        initial={{
-          name: profile.name ?? givenName,
-          hook: profile.hook ?? "",
-          weekends: profile.weekends ?? "",
-          instagram: profile.instagram ?? "",
-          linkedin: profile.linkedin ?? "",
-          photoPath: profile.photoPath,
-          photoUrl: profile.photoUrl,
-        }}
+        isHost={profile.isHost}
+        photoUrl={profile.photoUrl}
+        initial={toProfileInput(profile, details, options.prompts, givenName)}
+        options={options}
       />
       <PageViewTracker />
     </main>

@@ -27,6 +27,7 @@ export const ANALYTICS_EVENTS = [
   "seat_released",
   "socials_saved",
   "host_profile_viewed",
+  "interest_selected",
 ] as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];

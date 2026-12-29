@@ -106,3 +106,29 @@ export async function createEvent(opts: {
   if (pubError) throw pubError;
   return { id, code: await codeOf(id) };
 }
+
+/** A member from before sprint 07: name and pitch, no birthday, no interests, "Later" not used. */
+export async function createOldMember(prefix: string): Promise<{ id: string; email: string; name: string }> {
+  const db = admin();
+  const tag = `${Date.now()}${Math.floor(Math.random() * 1e4)}`;
+  const email = `${prefix}-${tag}@huco.test`;
+  const name = `Old${tag.slice(-7)}`;
+  const { data, error } = await db.auth.admin.createUser({ email, email_confirm: true });
+  if (error) throw error;
+  const id = data.user.id;
+  const { error: e2 } = await db
+    .from("profiles")
+    .update({ name, hook: "Repairs old radios", adult_confirmed_at: new Date().toISOString() })
+    .eq("user_id", id);
+  if (e2) throw e2;
+  return { id, email, name };
+}
+
+/** The same, with a birthday and interests. */
+export async function createMember(prefix: string, interests = ["baking"]): Promise<{ id: string; email: string; name: string }> {
+  const member = await createOldMember(prefix);
+  const me = await clientAs(member.email);
+  const { error } = await me.rpc("save_details", { p_birth_date: "1998-03-14", p_profession: null, p_interests: interests });
+  if (error) throw error;
+  return member;
+}

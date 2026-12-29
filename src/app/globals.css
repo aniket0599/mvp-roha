@@ -38,6 +38,20 @@ body {
   .pill-button {
     @apply focus-ring inline-flex min-h-[48px] items-center justify-center rounded-full px-6 text-[17px] font-semibold;
   }
+
+  /* iPhone Safari centres dates and sizes them itself; keep them like the other fields. */
+  .date-input {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+  }
+  .date-input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  .date-input::-webkit-calendar-picker-indicator {
+    margin-left: 0;
+    padding: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -33,6 +33,10 @@ Later, with automatic confirmation (P1): `payment_alerts` (host_id, amount_paise
 | notification_outbox | user_id, channel, template, payload, status, attempts, send_after | Server only |
 | blocks, reports | Safety | Server only |
 | analytics_events | Every meaningful action | Nobody reads through the app. Signed-in users may insert only rows with user_id = auth.uid(); signed-out events are written server-side |
+| member_private (sprint 07) | user_id (PK), birth_date, discoverable (default true), details_skipped_at | Owner only. Not on `profiles`, because people in the same event and hosts read whole `profiles` rows |
+| interests, prompts (sprint 07) | slug or text, sort, active | Everyone; written only by migrations |
+| profile_interests, prompt_answers (sprint 07) | user_id, interest_id / prompt_id, answer | Whoever can see the profile (`can_see_profile`); owner writes |
+| wishes, wish_dismissals (sprint 08) | from_id, to_id; user_id, other_id, event_id | Owner of the row only |
 
 Views: `member_standing` (show-ups, streak, Regular per member per community, from check_ins) and `event_guests` (guest list for approved attendees and hosts, with shared communities, the tags on guest cards for communities both people belong to, unless `profiles.show_shared_communities` is false).
 
@@ -101,7 +105,7 @@ The first live event is on 12 Dec: a paid group of 10–15 people in a café, ho
 - Sign-in is Google only for the pilot. Email sign-in links and their templates are out of scope (keep the code path off, not deleted).
 - Notification emails are sent from hello@huco.space through Google Workspace SMTP with an app password in `.env.local`: welcome, request received, new request (to the host), you're in (venue, time, what to expect), declined, reminder the day before, waves after the event, and the host's update to everyone going. Use the local mail catcher until production.
 - For this paid event, the attendee pays first and pastes the proof; one host approval lets them in. This replaces approve-then-pay for now.
-- Profiles are visible to each other only once both people are in the same event.
+- Profiles are visible to each other only once both people are in the same event (changed 23 Dec for card fields, see below).
 
 **Decisions (2 Dec):**
 
@@ -118,6 +122,18 @@ The first live event is on 12 Dec: a paid group of 10–15 people in a café, ho
 - Host profile page with a Verified badge (`profiles.is_host`, set only by huco).
 - Member profile: one-line pitch (required, 90 characters) replaces "one interesting thing"; optional "Find me on weekends…"; Instagram handle and LinkedIn URL in `member_contacts`, at least one needed for a paid request.
 - Contact-details rule, reworded with the founder: members never see each other's Instagram, LinkedIn, WhatsApp or phone. The host of an event a member has requested sees that member's Instagram and LinkedIn (to judge the request). A host may choose to show their own Instagram on their public host profile.
+
+**Decisions (23 Dec, People; sprints 07 and 08, `docs/people-prd.md`):**
+
+- Every signed-in member can browse every other member's card in People, not only people from the same event. This replaces "Profiles are visible to each other only once both people are in the same event" (30 Nov) for card fields only: photo, first name, age, what they do, pitch, interests, bio, prompt, weekends, show-ups. Full `profiles` rows keep the old rule. "Show me in People" (`member_private.discoverable`, default on) switches it off.
+- Never revealed by People: upcoming plans, venue, contacts, date of birth. Reads go through one function, `private.can_see_card()`.
+- Date of birth is asked when the profile is made, 18+ is checked, and only the exact age is shown. It lives in `member_private`, not `profiles` as the plan first said.
+- People without a photo still appear, with initials. A photo becomes mandatory later.
+- Interests are a fixed list of 13 with no member suggestions. New interests and prompts are rows, not code.
+- "Was there" means a request that is `in` for an event that has ended; no door check-in needed. Used for "Met at …" and People's show-ups. The mutual pop-up uses `in` for an event that hasn't started. Stamps on You still come from `check_ins`.
+- "Would love to meet" is private. Nobody is ever told about a one-sided wish.
+- Waves becomes People; sending waves waits.
+- Past events are parked and being redesigned. The list from 8 Dec (PR 11) was already merged and live, and stays as it is.
 
 **Moved after 12 Dec:** QR pass and scanner, home-screen install prompt, host thank-you and feedback, communities, host stats, waitlist automation, payment nudges, email sign-in links, WhatsApp messages.
 

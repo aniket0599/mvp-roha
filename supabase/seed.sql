@@ -264,3 +264,65 @@ where user_id = '00000000-0000-0000-0000-000000000001';
 update public.profiles set weekends = 'At a Sector 29 bookshop' where user_id = '00000000-0000-0000-0000-000000000003';
 
 delete from public.notification_outbox;
+
+-- ─── Sprint 07 additions (richer profiles) ─────────────────────────────────
+--   Everyone above except Nia has a birthday and interests, so the new gate stays out of the
+--   older tests. Olive and Otis are members from before sprint 07: a name and a pitch, no
+--   birthday, no interests, "Later" not used.
+--   Maya's card is full; Ravi has 2 interests (one short of complete); Sam has no what-you-do.
+
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, email_change, email_change_token_new, recovery_token
+)
+select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email, '',
+  now(), '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', ''
+from (values
+  ('00000000-0000-0000-0000-000000000011'::uuid, 'olive@huco.test'),
+  ('00000000-0000-0000-0000-000000000012'::uuid, 'otis@huco.test')
+) as u (id, email);
+insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+select gen_random_uuid(), u.id, u.id::text,
+       jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true), 'email', now(), now(), now()
+from auth.users u where u.email in ('olive@huco.test', 'otis@huco.test');
+update public.profiles set name = 'Olive', hook = 'Presses her own flowers', adult_confirmed_at = now()
+where user_id = '00000000-0000-0000-0000-000000000011';
+update public.profiles set name = 'Otis', hook = 'Repairs old radios', adult_confirmed_at = now()
+where user_id = '00000000-0000-0000-0000-000000000012';
+
+insert into public.member_private (user_id, birth_date, completed_at)
+select v.id, v.birth, now() from (values
+  ('00000000-0000-0000-0000-000000000001'::uuid, date '1991-07-02'), ('00000000-0000-0000-0000-000000000002', '1989-11-23'),
+  ('00000000-0000-0000-0000-000000000003', '1998-03-14'), ('00000000-0000-0000-0000-000000000004', '1995-09-30'),
+  ('00000000-0000-0000-0000-000000000005', '2000-02-29'), ('00000000-0000-0000-0000-000000000006', '1997-05-08'),
+  ('00000000-0000-0000-0000-000000000007', '1993-12-19'), ('00000000-0000-0000-0000-000000000008', '1996-06-11'),
+  ('00000000-0000-0000-0000-000000000010', '1992-08-25')
+) as v (id, birth);
+
+insert into public.profile_interests (user_id, interest_id)
+select v.id, i.id from (values
+  ('00000000-0000-0000-0000-000000000001'::uuid, 'cooking'), ('00000000-0000-0000-0000-000000000001', 'baking'),
+  ('00000000-0000-0000-0000-000000000001', 'movies'), ('00000000-0000-0000-0000-000000000002', 'tv-shows'),
+  ('00000000-0000-0000-0000-000000000002', 'formula-1'), ('00000000-0000-0000-0000-000000000002', 'go-karting'),
+  ('00000000-0000-0000-0000-000000000003', 'active'), ('00000000-0000-0000-0000-000000000003', 'baking'),
+  ('00000000-0000-0000-0000-000000000003', 'movies'), ('00000000-0000-0000-0000-000000000003', 'running'),
+  ('00000000-0000-0000-0000-000000000004', 'baking'), ('00000000-0000-0000-0000-000000000004', 'running'),
+  ('00000000-0000-0000-0000-000000000005', 'mindfulness'), ('00000000-0000-0000-0000-000000000005', 'movies'),
+  ('00000000-0000-0000-0000-000000000005', 'therapy'), ('00000000-0000-0000-0000-000000000006', 'movies'),
+  ('00000000-0000-0000-0000-000000000006', 'padel'), ('00000000-0000-0000-0000-000000000006', 'sports'),
+  ('00000000-0000-0000-0000-000000000007', 'pickleball'), ('00000000-0000-0000-0000-000000000008', 'cooking'),
+  ('00000000-0000-0000-0000-000000000008', 'mindfulness'), ('00000000-0000-0000-0000-000000000010', 'cooking')
+) as v (id, slug) join public.interests i on i.slug = v.slug;
+
+update public.profiles p set profession = v.job from (values
+  ('00000000-0000-0000-0000-000000000001'::uuid, 'Chef'), ('00000000-0000-0000-0000-000000000003', 'Product designer'),
+  ('00000000-0000-0000-0000-000000000004', 'Baker'), ('00000000-0000-0000-0000-000000000005', 'Editor')
+) as v (id, job) where p.user_id = v.id;
+update public.profiles set bio = 'Moved to Gurgaon for work, stayed for the climbing gym.'
+where user_id = '00000000-0000-0000-0000-000000000003';
+insert into public.prompt_answers (user_id, prompt_id, answer)
+select '00000000-0000-0000-0000-000000000003', id, 'the roof of our building in Pune'
+from public.prompts where sort = 1;
+
+delete from public.notification_outbox;

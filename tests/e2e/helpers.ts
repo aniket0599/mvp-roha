@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 
@@ -45,8 +45,19 @@ export async function signUp(page: Page, email: string, name: string, next = "/e
   await page.getByRole("button", { name: "I'm 18 or older" }).click();
   await page.getByLabel("First name").fill(name);
   await page.getByLabel("Your one-line pitch").fill("Plays the ukulele badly");
+  await page.getByRole("button", { name: "Next" }).click();
+  await fillDetails(page);
+  await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Done" }).click();
   await page.waitForURL((url) => url.pathname === next);
+}
+
+export const interest = (page: Page, name: string): Locator => page.getByRole("button", { name, exact: true });
+
+/** "About you": a birthday and one interest. */
+export async function fillDetails(page: Page, birthday = "1998-03-14", interests = ["Baking"]): Promise<void> {
+  await page.getByLabel("Birthday").fill(birthday);
+  for (const name of interests) await interest(page, name).click();
 }
 
 export function uniqueEmail(prefix: string): string {

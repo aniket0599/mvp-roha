@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createSessionClient } from "@/lib/supabase/server";
-import { getMyProfile } from "@/lib/profile/server";
+import { getMyDetails, getMyProfile, getProfileOptions, toProfileInput } from "@/lib/profile/server";
 import { ProfileForm } from "@/components/profile/ProfileForm";
 
 export const metadata = { title: "Edit profile · huco" };
@@ -12,7 +12,11 @@ export default async function EditProfilePage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/sign-in?next=/you/edit");
-  const profile = await getMyProfile(supabase, user.id);
+  const [profile, details, options] = await Promise.all([
+    getMyProfile(supabase, user.id),
+    getMyDetails(supabase, user.id),
+    getProfileOptions(supabase),
+  ]);
 
   return (
     <section className="flex flex-col gap-8 px-5 pb-10 pt-16">
@@ -20,16 +24,10 @@ export default async function EditProfilePage() {
       <ProfileForm
         mode="edit"
         userId={user.id}
-        host={profile?.isHost ? { bio: profile.bio ?? "", showInstagram: profile.showInstagram } : undefined}
-        initial={{
-          name: profile?.name ?? "",
-          hook: profile?.hook ?? "",
-          weekends: profile?.weekends ?? "",
-          instagram: profile?.instagram ?? "",
-          linkedin: profile?.linkedin ?? "",
-          photoPath: profile?.photoPath ?? null,
-          photoUrl: profile?.photoUrl ?? null,
-        }}
+        isHost={profile?.isHost ?? false}
+        photoUrl={profile?.photoUrl ?? null}
+        initial={toProfileInput(profile, details, options.prompts)}
+        options={options}
       />
     </section>
   );

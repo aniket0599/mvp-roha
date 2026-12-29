@@ -27,10 +27,11 @@ Playful, upmarket, a little exclusive, with taste and personality, like a good p
 | Sun | #FBE47A | Stickers, price, the show-up number, your avatar |
 | Ink on Sun | #2B2200 | Text on Sun |
 | Deep lilac | #3B2A86 | Text on Moon and Lilac |
+| Edge | #7467A8 | Edges of fields and unselected chips on Night (3.6:1; added in sprint 07) |
 
 - **Type:** Bricolage Grotesque, condensed (`font-stretch: 75%`, weight 800) for titles, posters and big numbers, 44–150px, line-height 0.8–0.9. Figtree for everything else, 15–18px, weights 500–700.
 - **Shapes:** posters 28px radius; buttons and nav fully rounded pills; stickers are circles or pills rotated 6–14°; stamps are 120px circles with a 3px border.
-- **Navigation:** a floating Moon pill at the bottom with three tabs (Events, Waves, You); the active tab is a Night pill.
+- **Navigation:** a floating Moon pill at the bottom with three tabs (Events, People, You; People replaces Waves in sprint 08); the active tab is a Night pill.
 - **Photos:** a soft dark scrim at the bottom of a poster so white type reads. No other gradients.
 - **Motion:** one moment per screen at most, answering an action (a stamp landing at check-in, a wave turning mutual). Respect reduced motion.
 

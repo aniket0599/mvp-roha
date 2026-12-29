@@ -15,6 +15,7 @@ const REQUEST_ERRORS: [RegExp, RequestField, string][] = [
   [/has happened/, "form", "This event has happened."],
   [/isn't open/, "form", "This event isn't open."],
   [/finish your profile/, "form", "Finish your profile first."],
+  [/add your birthday/, "form", "Add your birthday and what you're into first, on You."],
   [/hosts don't request/, "form", "You host this event."],
   [/requests_answer_check|char_length\(answer\)/, "answer", "Keep it to 300 characters."],
 ];
