@@ -1,6 +1,6 @@
-# Email to members: DRAFT, not sent
+# Email to members: text approved 29 Dec, not sent
 
-Waiting for the founder's approval. Send it before sprint 07 goes live, because `/privacy` promises an email before a material change. Goes to real members only, one by one or in Bcc, never with everyone's address showing. Fill in the date.
+The founder approved the text on 29 Dec, without a section about People. It still needs the date and his go-ahead to send. People needs its own email before it opens. Send this one before sprint 07 goes live, because `/privacy` promises an email before a material change. Goes to real members only, one by one or in Bcc, never with everyone's address showing. Fill in the date.
 
 **From:** hello@huco.space
 **Subject:** Your huco profile is changing on [day, date]
@@ -20,12 +20,6 @@ You'll need a birthday and at least one interest before you request your next ev
 **Who sees it**
 
 People in the same events as you, and the hosts of events you request. If you host, your bio is public.
-
-**Coming later: People**
-
-We're building a page where signed-in members can see each other: photo, first name, age, what you do, pitch, bio, interests, prompt, weekends line, and how many events you've been to. It never shows your birthday, your contacts or where you're going.
-
-You'll be in it unless you switch it off. From [day, date], open huco, go to You, and turn off "Show me in People". You can change it any time.
 
 The full details are at huco.space/privacy. If you have a question, or want your data changed or deleted, reply to this email.
 

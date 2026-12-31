@@ -13,3 +13,11 @@ The order matters. If the second migration arrives before the app, every member 
 To undo: run the down steps in the comments of the second file, redeploy the previous app, then run the down steps of the first. The first deletes the birthdays, interests and prompt answers collected since.
 
 **Previews:** a preview needs a database with the first migration. It does not need anything on huco-prod.
+
+## Must go out with sprint 07: the request privacy fix (founder, 29 Dec)
+
+A request made in someone else's name gives different errors, which can reveal whether that person asked to join, or is going to, an event. The parked `waves` table's errors reveal who was marked at an event, and blocks. The founder chose to fix this with sprint 07, not as a separate release before it.
+
+- [ ] Before release: put both fixes on the 07 branch, in `20261224000100_require_details.sql` (step 4): the identity check at the top of `guard_new_request`, and the revoke on `waves`. Both are written and tested in sprint 08's `20261229000000_who_came.sql`, sections 1 and 2, which can safely run again later.
+- [ ] Bring the matching database tests across, run the full suite, and apply it to huco-staging again.
+- [ ] After step 4 on production: check that a request in another person's name gets "requests are for yourself".

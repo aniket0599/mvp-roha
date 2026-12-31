@@ -22,12 +22,15 @@ select throws_ok($$insert into public.check_ins (event_id, user_id, method) valu
   '42501', null, 'Maya cannot check herself in');
 select throws_ok($$insert into public.connections (user_a, user_b, first_event_id) values ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000001')$$,
   '42501', null, 'Maya cannot write connections');
-select throws_ok($$insert into public.waves (event_id, from_id, to_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000003')$$,
-  '42501', null, 'Maya cannot wave as Ravi');
-select throws_ok($$insert into public.waves (event_id, from_id, to_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000007')$$,
-  '23514', null, 'Maya cannot wave at Ben (block)');
-select lives_ok($$insert into public.waves (event_id, from_id, to_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004')$$,
-  'Maya waves at Ravi');
+-- Waves are parked (sprint 08): one refusal for everything, so no answer says who came or who blocked whom.
+select throws_ok($$insert into public.waves (event_id, from_id, to_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000003')$$, '42501', 'permission denied for table waves', 'Maya cannot wave as Ravi');
+select throws_ok($$insert into public.waves (event_id, from_id, to_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000007')$$, '42501', 'permission denied for table waves', 'Maya cannot wave at Ben: nothing about the block');
+select throws_ok($$insert into public.waves (event_id, from_id, to_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004')$$, '42501', 'permission denied for table waves', 'Maya cannot wave at Ravi, who came');
+select throws_ok($$insert into public.waves (event_id, from_id, to_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000005')$$, '42501', 'permission denied for table waves', 'Maya cannot wave at Tara, who was not marked');
+reset role;
+select throws_ok($$insert into public.waves (event_id, from_id, to_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000007')$$, '23514', null, 'the parked rule still refuses a block');
+select lives_ok($$insert into public.waves (event_id, from_id, to_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004')$$, 'a wave from Maya to Ravi, written by the database owner');
+set local role authenticated;
 select is((select count(*) from public.waves)::int, 1, 'Maya reads her own wave');
 select is((select count(*) from public.connections)::int, 0, 'no connection yet (one-way)');
 -- Updates that RLS hides affect zero rows; check they changed nothing.
@@ -40,20 +43,18 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 set local role authenticated;
 update public.requests set status = 'in' where id = 'a0000000-0000-0000-0000-000000000005';
 update public.payments set status = 'paid' where request_id = 'a0000000-0000-0000-0000-000000000005';
-select throws_ok($$insert into public.waves (event_id, from_id, to_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000003')$$,
-  '23514', null, 'Tara cannot wave (not checked in)');
 reset role;
 select is((select status::text from public.requests where id = 'a0000000-0000-0000-0000-000000000005'), 'approved_unpaid', 'Tara cannot set her own request to in');
 select is((select status::text from public.payments where request_id = 'a0000000-0000-0000-0000-000000000005'), 'pending', 'Tara cannot mark herself paid');
 
--- ── Ravi waves back: one connection ──
+-- ── Ravi waves back (as the database owner): one connection ──
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
 set local role authenticated;
 select is((select count(*) from public.waves)::int, 0, 'Ravi cannot read Maya''s wave to him');
-select lives_ok($$insert into public.waves (event_id, from_id, to_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000003')$$,
-  'Ravi waves back');
-select throws_ok($$insert into public.waves (event_id, from_id, to_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000003')$$,
-  '23505', null, 'a repeat wave is rejected');
+reset role;
+select lives_ok($$insert into public.waves (event_id, from_id, to_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000003')$$, 'Ravi waves back');
+select throws_ok($$insert into public.waves (event_id, from_id, to_id) values ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000003')$$, '23505', null, 'a repeat wave is rejected');
+set local role authenticated;
 select results_eq($$select user_a::text, user_b::text, first_event_id::text from public.connections$$,
   $$values ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000001')$$,
   'exactly one connection, first_event_id E1');

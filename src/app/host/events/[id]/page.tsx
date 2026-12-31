@@ -7,6 +7,7 @@ import { formatDay, formatTime } from "@/lib/events/time";
 import { siteUrl } from "@/lib/site";
 import { Avatar } from "@/components/profile/Avatar";
 import { ShareButtons } from "@/components/event/ShareButtons";
+import { CameButton, CameCount, CameProvider } from "@/components/event/Came";
 import { RequestActions } from "@/components/event/RequestActions";
 import { ScreenshotButton } from "@/components/event/ScreenshotButton";
 import { rupees } from "@/lib/events/upi";
@@ -23,12 +24,13 @@ function sinceApproval(approvedAt: string | null): string | null {
 
 const linkClass = "focus-ring inline-flex min-h-[44px] items-center rounded-full text-[15px] font-semibold text-moon underline underline-offset-4";
 
-function Person({ row, actions }: { row: RequestRow; actions?: React.ReactNode }) {
+function Person({ row, actions, aside }: { row: RequestRow; actions?: React.ReactNode; aside?: React.ReactNode }) {
   const showLinks = row.status !== "in";
   return (
-    <li className="flex gap-4 rounded-[22px] bg-night-raised p-4">
+    <li className={`flex rounded-[22px] bg-night-raised p-4 ${aside ? "flex-wrap gap-x-3 gap-y-2" : "gap-4"}`}>
       <Avatar name={row.name} url={row.photoUrl} size={56} />
-      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+      {/* Next to a button, a name keeps room for a whole word; on the narrowest phones the button goes below. */}
+      <div className={`flex-1 [overflow-wrap:anywhere] ${aside ? "min-w-[88px]" : "min-w-0"}`}>
         <p className="text-[17px] font-semibold text-moon">{row.name}</p>
         {row.hook ? <p className="text-[15px] text-moon-muted">{row.hook}</p> : null}
         {row.weekends ? <p className="text-[15px] text-moon-muted">Find me on weekends: {row.weekends}</p> : null}
@@ -64,17 +66,19 @@ function Person({ row, actions }: { row: RequestRow; actions?: React.ReactNode }
         {row.status === "payment_submitted" && row.screenshotUrl ? <ScreenshotButton url={row.screenshotUrl} name={row.name} /> : null}
         {actions ? <div className="mt-3">{actions}</div> : null}
       </div>
+      {aside}
     </li>
   );
 }
 
-function Group({ id, title, rows, empty, children }: { id: string; title: string; rows: RequestRow[]; empty: string; children: (r: RequestRow) => React.ReactNode }) {
+function Group({ id, title, rows, empty, note, children }: { id: string; title: string; rows: RequestRow[]; empty: string; note?: React.ReactNode; children: (r: RequestRow) => React.ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
       {/* Inline, so on a phone the count follows the last word instead of floating apart. */}
       <h2 id={id} className="display text-[40px] text-mint">
         {title} <span className="text-sun">{rows.length}</span>
       </h2>
+      {note}
       {rows.length === 0 ? <p className="text-[17px] text-moon-muted">{empty}</p> : <ul className="flex flex-col gap-3">{rows.map(children)}</ul>}
     </section>
   );
@@ -97,6 +101,9 @@ export default async function HostEventPage({ params }: { params: { id: string }
   const full = capacity !== null && held >= capacity;
   const price = event.input.priceRupees ? rupees(Number(event.input.priceRupees) * 100) : null;
   const startsAt = event.input.date ? new Date(`${event.input.date}T${event.input.time}:00+05:30`).toISOString() : null;
+
+  // Who came can be marked from the moment the event starts (the database checks too).
+  const started = event.status === "published" && startsAt !== null && Date.parse(startsAt) <= Date.now();
 
   return (
     <main className="flex flex-col gap-10">
@@ -141,9 +148,11 @@ export default async function HostEventPage({ params }: { params: { id: string }
           <Person key={r.id} row={r} actions={canDecide ? <RequestActions requestId={r.id} name={r.name} status="payment_submitted" full={full} price={price} /> : null} />
         )}
       </Group>
-      <Group id="in" title="In" rows={groups.in} empty="Nobody yet.">
-        {(r) => <Person key={r.id} row={r} />}
-      </Group>
+      <CameProvider eventId={event.id} initial={groups.in.filter((r) => r.came).map((r) => r.id)}>
+        <Group id="in" title="In" rows={groups.in} empty="Nobody yet." note={started && groups.in.length > 0 ? <CameCount /> : null}>
+          {(r) => <Person key={r.id} row={r} aside={canDecide && started ? <CameButton requestId={r.id} name={r.name} /> : null} />}
+        </Group>
+      </CameProvider>
       <details className="flex flex-col gap-4">
         <summary className="focus-ring cursor-pointer rounded-[8px] text-[17px] font-semibold text-moon-muted">
           Declined or released ({groups.closed.length})

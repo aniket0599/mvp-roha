@@ -144,6 +144,8 @@ export interface RequestRow {
   screenshotUrl: string | null;
   approvedAt: string | null;
   createdAt: string;
+  /** The host marked that this guest came (check_ins). */
+  came: boolean;
 }
 
 export interface GuestGroups {
@@ -167,11 +169,13 @@ export async function loadRequests(client: SupabaseClient, eventId: string): Pro
   const list = reqs ?? [];
   if (list.length === 0) return empty;
   const userIds = list.map((r) => r.user_id as string);
-  const [{ data: profiles }, { data: payments }, { data: links }] = await Promise.all([
+  const [{ data: profiles }, { data: payments }, { data: links }, { data: marks }] = await Promise.all([
     client.from("profiles").select("user_id, name, hook, weekends, photo_path").in("user_id", userIds),
     client.from("payments").select("request_id, amount_paise, upi_reference, screenshot_path").in("request_id", list.map((r) => r.id)),
     client.from("requester_links").select("user_id, instagram, linkedin").in("user_id", userIds),
+    client.from("check_ins").select("user_id").eq("event_id", eventId),
   ]);
+  const came = new Set((marks ?? []).map((m) => m.user_id as string));
   const signed = new Map<string, string>();
   const paths = (profiles ?? []).map((p) => p.photo_path).filter(Boolean) as string[];
   if (paths.length) {
@@ -203,6 +207,7 @@ export async function loadRequests(client: SupabaseClient, eventId: string): Pro
       screenshotUrl: pay?.screenshot_path ? shots.get(pay.screenshot_path as string) ?? null : null,
       approvedAt: (r.approved_at as string | null) ?? null,
       createdAt: r.created_at as string,
+      came: came.has(r.user_id as string),
     };
   });
   return {

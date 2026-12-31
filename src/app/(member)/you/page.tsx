@@ -70,8 +70,8 @@ export default async function YouPage() {
     getMyStamps(supabase, user.id),
   ]);
   if (!profile) redirect("/welcome?next=/you");
-  const card = toPersonCard(profile, details);
   const showUps = stamps.reduce((sum, s) => sum + s.showUps, 0);
+  const card = toPersonCard(profile, details, showUps);
 
   return (
     <section className="flex flex-col gap-10 px-5 pb-10 pt-12">
@@ -99,7 +99,7 @@ export default async function YouPage() {
           >
             <span className="display text-[64px] text-mint">Soon</span>
           </div>
-          <p className="text-[17px] font-medium text-moon-muted">Your first stamp comes at the door.</p>
+          <p className="text-[17px] font-medium text-moon-muted">Your first stamp comes the morning after your first event.</p>
         </div>
       )}
 

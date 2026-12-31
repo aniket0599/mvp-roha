@@ -64,7 +64,7 @@ export default async function HostProfilePage({ params }: Props) {
           <dd className="display text-[88px] leading-[0.8] text-sun">{host.events_hosted}</dd>
         </div>
         <div className="flex flex-col-reverse">
-          <dt className="text-[15px] font-semibold text-moon-muted">{host.show_ups === 1 ? "show-up" : "show-ups"}</dt>
+          <dt className="text-[15px] font-semibold text-moon-muted">{host.show_ups === 1 ? "guest show-up" : "guest show-ups"}</dt>
           <dd className="display text-[88px] leading-[0.8] text-mint">{host.show_ups}</dd>
         </div>
       </dl>

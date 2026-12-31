@@ -55,7 +55,7 @@ const sections: LegalSectionDef[] = [
         <li>Your Instagram handle and LinkedIn profile link, if you add them. At least one is needed to request a paid event.</li>
         <li>Event requests, and your answers to a host&apos;s question.</li>
         <li>For paid events: the 12-digit UPI reference or the payment screenshot you give as proof.</li>
-        <li>Attendance: which events you were approved for and turned up to, which make up your show-ups and streaks.</li>
+        <li>Attendance: which events you were approved for and turned up to (the event&apos;s host marks who came), which make up your show-ups and streaks.</li>
         <li>Records of what you do in the app, such as &ldquo;sent a request&rdquo; or which interests you picked, kept in our own database to improve huco.</li>
         <li>The emails we send you, and whether they were delivered.</li>
       </LegalList>
