@@ -276,5 +276,5 @@ const sections: LegalSectionDef[] = [
 ];
 
 export default function PrivacyPage() {
-  return <LegalDocument title="Privacy" updated="29 December 2026" summary={summary} sections={sections} />;
+  return <LegalDocument title="Privacy" updated="31 December 2026" summary={summary} sections={sections} />;
 }
