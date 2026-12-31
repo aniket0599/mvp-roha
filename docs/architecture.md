@@ -123,6 +123,13 @@ The first live event is on 12 Dec: a paid group of 10–15 people in a café, ho
 - Member profile: one-line pitch (required, 90 characters) replaces "one interesting thing"; optional "Find me on weekends…"; Instagram handle and LinkedIn URL in `member_contacts`, at least one needed for a paid request.
 - Contact-details rule, reworded with the founder: members never see each other's Instagram, LinkedIn, WhatsApp or phone. The host of an event a member has requested sees that member's Instagram and LinkedIn (to judge the request). A host may choose to show their own Instagram on their public host profile.
 
+**Decisions (29 Dec, People; full list in `sprints/08-people-tab/contract.md`):** where these differ from 23 Dec, these win.
+- Hosts mark who came, by hand (`check_ins`). It is the only source of show-ups and "Met at".
+- Everyone who finished first run appears, with or without a birthday, interests or photo. Hosts appear with a "Host" tag. Made-up accounts never appear to real members.
+- Ranking is three separate steps: who can appear, signals, ranker. Rankers are named and versioned, and the active one is chosen by a row in the database. v1: people you've been in the same room with, then shared interests.
+- A host still sees the name of a guest who blocked them, for that event only.
+- People has its own branch and ships only when it passes. It is not planned for the 2 Jan event.
+
 **Decisions (23 Dec, People; sprints 07 and 08, `docs/people-prd.md`):**
 
 - Every signed-in member can browse every other member's card in People, not only people from the same event. This replaces "Profiles are visible to each other only once both people are in the same event" (30 Nov) for card fields only: photo, first name, age, what they do, pitch, interests, bio, prompt, weekends, show-ups. Full `profiles` rows keep the old rule. "Show me in People" (`member_private.discoverable`, default on) switches it off.

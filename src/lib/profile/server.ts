@@ -67,7 +67,7 @@ export interface Stamp {
   isRegular: boolean;
 }
 
-/** Standing per community, from the member_standing view (computed from check_ins). */
+/** Standing per community, from the member_standing view: events a host marked you at, from the morning after. */
 export async function getMyStamps(client: SupabaseClient, userId: string): Promise<Stamp[]> {
   const { data: rows } = await client
     .from("member_standing")
@@ -147,9 +147,11 @@ export interface PersonCardData {
   photoUrl: string | null;
   interests: Interest[];
   prompt: { text: string; answer: string } | null;
+  /** Events a host marked them at, from the morning after. */
+  showUps: number;
 }
 
-export function toPersonCard(profile: MyProfile, details: MyDetails): PersonCardData {
+export function toPersonCard(profile: MyProfile, details: MyDetails, showUps: number): PersonCardData {
   return {
     name: profile.name ?? "",
     age: details.birthDate ? ageOn(details.birthDate, indiaToday()) : null,
@@ -160,6 +162,7 @@ export function toPersonCard(profile: MyProfile, details: MyDetails): PersonCard
     photoUrl: profile.photoUrl,
     interests: details.interests,
     prompt: details.prompt ? { text: details.prompt.text, answer: details.prompt.answer } : null,
+    showUps,
   };
 }
 

@@ -56,7 +56,7 @@ select set_eq(
     'adult_confirmed', 'adult_declined', 'profile_completed', 'profile_updated', 'photo_uploaded',
     'event_draft_saved', 'event_published', 'event_updated', 'event_preview_viewed', 'share_link_copied', 'event_page_viewed',
     'pay_started', 'upi_copied', 'request_sent', 'request_approved', 'request_declined',
-    'payment_submitted', 'payment_confirmed', 'seat_released', 'socials_saved', 'host_profile_viewed', 'interest_selected'],
+    'payment_submitted', 'payment_confirmed', 'seat_released', 'socials_saved', 'host_profile_viewed', 'interest_selected', 'guest_marked_came', 'guest_mark_removed'],
   'analytics names are an allow-list in the database');
 
 select * from finish();

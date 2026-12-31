@@ -38,6 +38,7 @@ Parked on 23 Dec 2026 (People, `docs/people-prd.md`):
 - Waves and their 7-day window after an event: after 2 Jan, once "Met at …" shows people look for each other.
 - Moments and their emails: after waves work.
 - Cached People feed: if the first page takes over 300 ms with real numbers.
+- Other ranking algorithms, including "Someone outside your usual": once people use People and we can see what v1 misses.
 - Mandatory photos: once most members have one.
 - Member-suggested interests: once the list of 13 is clearly missing something.
 - Grand Prix team pairing: its own sprint, before the Grand Prix.

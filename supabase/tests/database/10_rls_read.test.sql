@@ -109,7 +109,7 @@ reset role;
 -- ── Omar (host of C2) ──
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 set local role authenticated;
-select set_eq('select id::text from public.requests', array['a0000000-0000-0000-0000-000000000015', 'a0000000-0000-0000-0000-000000000063', 'a0000000-0000-0000-0000-000000000083', 'a0000000-0000-0000-0000-000000000114', 'a0000000-0000-0000-0000-000000000117'], 'Omar: only C2 requests');
+select set_eq('select id::text from public.requests', array['a0000000-0000-0000-0000-000000000015', 'a0000000-0000-0000-0000-000000000063', 'a0000000-0000-0000-0000-000000000077', 'a0000000-0000-0000-0000-000000000083', 'a0000000-0000-0000-0000-000000000114', 'a0000000-0000-0000-0000-000000000117'], 'Omar: only C2 requests');
 select is((select count(*) from public.payments where event_id = 'e0000000-0000-0000-0000-000000000001')::int, 0, 'Omar: no E1 payments');
 select set_eq('select event_id::text from public.event_private', array['e0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000011'], 'Omar: only his events'' private details');
 select is((select count(*) from public.events where id = 'e0000000-0000-0000-0000-000000000002')::int, 0, 'Omar: not Hana''s draft');

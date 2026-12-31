@@ -28,6 +28,8 @@ export const ANALYTICS_EVENTS = [
   "socials_saved",
   "host_profile_viewed",
   "interest_selected",
+  "guest_marked_came",
+  "guest_mark_removed",
 ] as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];

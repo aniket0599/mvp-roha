@@ -46,7 +46,7 @@ test("a new member signs in and switches tabs", async ({ page }) => {
   await expect(page).toHaveURL("/you");
   await page.reload();
   await expect(page.getByRole("heading", { level: 2, name: /^Smokey, \d+$/ })).toBeVisible();
-  await expect(page.getByText("Your first stamp comes at the door.")).toBeVisible();
+  await expect(page.getByText("Your first stamp comes the morning after your first event.")).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);

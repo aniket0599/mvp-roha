@@ -5,7 +5,7 @@ import type { PersonCardData } from "@/lib/profile/server";
  * Empty fields leave nothing behind. It's given an age, never a birthday.
  */
 export function PersonCard({ person }: { person: PersonCardData }) {
-  const { name, age, profession, hook, bio, weekends, photoUrl, interests, prompt } = person;
+  const { name, age, profession, hook, bio, weekends, photoUrl, interests, prompt, showUps } = person;
   return (
     <article className="overflow-hidden rounded-poster bg-night-raised [overflow-wrap:anywhere]">
       <div className={`relative flex min-h-[250px] flex-col justify-end ${photoUrl ? "" : "bg-deep-lilac"}`}>
@@ -23,6 +23,11 @@ export function PersonCard({ person }: { person: PersonCardData }) {
         <div className={`relative bg-gradient-to-t from-night via-night/80 to-transparent px-[18px] pb-4 ${photoUrl ? "pt-16" : "pt-5"}`}>
           <h2 className="display text-[40px] text-moon">{age === null ? name : `${name}, ${age}`}</h2>
           {profession ? <p className="mt-1.5 text-[15px] font-semibold text-moon-muted">{profession}</p> : null}
+          {showUps > 0 ? (
+            <p className="mt-2.5 inline-block rounded-full bg-moon px-3.5 py-1 text-[15px] font-bold text-deep-lilac">
+              {showUps === 1 ? "1 show-up" : `${showUps} show-ups`}
+            </p>
+          ) : null}
         </div>
       </div>
       <div className="flex flex-col gap-4 px-[18px] pb-5 pt-4">
