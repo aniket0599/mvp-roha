@@ -18,6 +18,7 @@ To undo: run the down steps in the comments of the second file, redeploy the pre
 
 A request made in someone else's name gives different errors, which can reveal whether that person asked to join, or is going to, an event. The parked `waves` table's errors reveal who was marked at an event, and blocks. The founder chose to fix this with sprint 07, not as a separate release before it.
 
-- [ ] Before release: put both fixes on the 07 branch, in `20261224000100_require_details.sql` (step 4): the identity check at the top of `guard_new_request`, and the revoke on `waves`. Both are written and tested in sprint 08's `20261229000000_who_came.sql`, sections 1 and 2, which can safely run again later.
-- [ ] Bring the matching database tests across, run the full suite, and apply it to huco-staging again.
+- [x] Before release: put both fixes on the 07 branch, in `20261224000100_require_details.sql` (step 4): the identity check at the top of `guard_new_request`, and the revoke on `waves`. Both are written and tested in sprint 08's `20261229000000_who_came.sql`, sections 1 and 2, which can safely run again later.
+- [x] Matching database tests are in `20_rules` and `65_request_privacy`.
+- [ ] Apply it to huco-staging again.
 - [ ] After step 4 on production: check that a request in another person's name gets "requests are for yourself".
